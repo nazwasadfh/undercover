@@ -74,19 +74,24 @@ install: all
 		done && \
 		install -Dm644 "$(MACSHELL_SRC)/LICENSE" "$(DESTDIR)$(LICDIR)/MacShell-LICENSE" || exit 1; \
 	fi
+	@# MacShell's font (Open Runde, SIL OFL), for the title bars Hyprland draws
+	@if ls "$(MACSHELL_SRC)"/MacShell/assets/fonts/*.otf >/dev/null 2>&1; then \
+		install -Dm644 -t "$(DESTDIR)$(PREFIX)/share/fonts/undercover" "$(MACSHELL_SRC)"/MacShell/assets/fonts/*.otf || exit 1; \
+	fi
 
 uninstall:
 	rm -f "$(DESTDIR)$(BINDIR)/undercover" "$(DESTDIR)$(APPDIR)/undercover.desktop"
 	rm -rf "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)" "$(DESTDIR)$(LICDIR)" \
-		"$(DESTDIR)$(ICONDIR)/undercover-cursors" "$(DESTDIR)$(ICONDIR)/undercover-mac-cursors"
+		"$(DESTDIR)$(ICONDIR)/undercover-cursors" "$(DESTDIR)$(ICONDIR)/undercover-mac-cursors" \
+		"$(DESTDIR)$(PREFIX)/share/fonts/undercover"
 
 check:
 	bash -n bin/undercover
 	@if command -v shellcheck >/dev/null; then shellcheck bin/undercover; fi
 	@if command -v luac >/dev/null; then \
 		d=$$(mktemp -d) && \
-		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/; s/@PROFILE@/"win11"/; s/@MACSHELL@/{ binds = { { "a", "b" } } }/; s/@ANIMS@/{ { leaf = "windowsIn", enabled = true, speed = 3, curve = "spring:easy", style = "" } }/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
-		sed 's/@FONT@/"x"/; s/@PROFILE@/"win11"/; s/@MINWS@/"special:uc_min"/' share/undercover/hypr/titlebars.lua >"$$d/tb.lua" && \
+		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/; s/@PROFILE@/"win11"/; s/@MACSHELL@/{ binds = { { "a", "b" } } }/; s/@DARK@/true/g; s/@ANIMS@/{ { leaf = "windowsIn", enabled = true, speed = 3, curve = "spring:easy", style = "" } }/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
+		sed 's/@FONT@/"x"/; s/@PROFILE@/"win11"/; s/@MINWS@/"special:uc_min"/; s/@DARK@/false/' share/undercover/hypr/titlebars.lua >"$$d/tb.lua" && \
 		luac -o /dev/null -p "$$d/on.lua" "$$d/tb.lua" share/undercover/hypr/off.lua; \
 		rc=$$?; rm -f "$$d"/*.lua; rmdir "$$d"; exit $$rc; fi
 

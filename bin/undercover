@@ -109,7 +109,7 @@ ui_font() {
 	local -a fonts=("Segoe UI" "Selawik" "Open Sans" "Noto Sans" "DejaVu Sans")
 	[[ $PROFILE == win11 ]] && fonts=("Segoe UI Variable Text" "Segoe UI Variable" "${fonts[@]}")
 	[[ $PROFILE == hackermode ]] && fonts=("JetBrains Mono" "JetBrainsMono Nerd Font" "Fira Code" "Hack" "Source Code Pro" "DejaVu Sans Mono" "Monospace")
-	[[ $PROFILE == macos ]] && fonts=("SF Pro Text" "SF Pro" "SF Pro Display" "Inter" "Helvetica Neue" "Helvetica" "Nimbus Sans" "Cantarell" "${fonts[@]:2}")
+	[[ $PROFILE == macos ]] && fonts=("SF Pro Text" "SF Pro" "SF Pro Display" "Open Runde" "Inter" "Helvetica Neue" "Helvetica" "Nimbus Sans" "Cantarell" "${fonts[@]:2}")
 	for f in "${fonts[@]}"; do
 		fc-list -q "$f" 2>/dev/null && { echo "$f"; return; }
 	done
@@ -151,24 +151,78 @@ find_theme() {
 	return 1
 }
 
-find_theme_for() { # $1: themes|cursors, $2: profile
+find_theme_for() { # $1: themes|cursors|icons, $2: profile
 	local kind=$1 dir name
 	local -a dirs=("$HOME/.local/share/themes" "$HOME/.themes" /usr/share/themes)
-	[[ $kind == cursors ]] && dirs=("$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons)
+	[[ $kind == cursors || $kind == icons ]] && dirs=("$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons)
 	for dir in "${dirs[@]}"; do
 		[[ -d $dir ]] || continue
-		for name in "$dir"/*; do
+		# macOS: the variant for the menu bar's appearance first (WhiteSur-Dark
+		# in dark mode, WhiteSur-Light or plain WhiteSur in light mode)
+		local -a names=("$dir"/*)
+		if [[ $2 == macos ]]; then
+			local -a first=() rest=()
+			for name in "${names[@]}"; do
+				if mac_dark; then
+					[[ ${name##*/} == *[Dd]ark* ]] && first+=("$name") || rest+=("$name")
+				else
+					[[ ${name##*/} == *[Dd]ark* ]] && rest+=("$name") || first+=("$name")
+				fi
+			done
+			names=("${first[@]}" "${rest[@]}")
+		fi
+		for name in "${names[@]}"; do
 			[[ -d $name ]] || continue
 			theme_matches "${name##*/}" "$2" || continue
 			case $kind in
 			themes) [[ -d $name/gtk-3.0 ]] || continue ;;
 			cursors) [[ -d $name/cursors || -f $name/manifest.hl ]] || continue ;;
+			icons) [[ -f $name/index.theme && ! -d $name/cursors ]] || continue ;;
 			esac
 			printf '%s\n' "${name##*/}"
 			return 0
 		done
 	done
 	return 1
+}
+
+# Dark mode on the Mac: MacShell's appearance (dark unless its settings say
+# light; auto is light by day), light for our own macOS desktop.
+mac_dark() {
+	[[ $PROFILE == macos && -n $(macshell) ]] || return 1
+	local f=${XDG_CONFIG_HOME:-$HOME/.config}/macbar/settings.json mode h
+	mode=$(jq -r 'if .appearanceMode then .appearanceMode elif .darkMode == false then "light" else "dark" end' "$f" 2>/dev/null)
+	[[ -n $mode ]] || mode=dark
+	if [[ $mode == auto ]]; then
+		h=$(date +%-H)
+		((h >= 7 && h < 19)) && mode=light || mode=dark
+	fi
+	[[ $mode != light ]]
+}
+
+# The icon theme for our shells: a macOS one for --macos when installed
+# (WhiteSur, McMojave, ...), else the user's own.
+icon_theme() {
+	local t
+	if [[ $PROFILE == macos ]] && t=$(find_theme_for icons macos); then
+		echo "$t"
+		return
+	fi
+	t=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")
+	[[ -z $t ]] && t=$(sed -n '/^\[Icons\]/,/^\[/s/^Theme=//p' "${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" 2>/dev/null | head -n1)
+	echo "${t:-hicolor}"
+}
+
+# The Qt platform theme for our shells. The KDE one (kde, qtengine, qt6ct
+# with KDE parts) draws icons through KIconThemes, which crashes Quickshell
+# while it looks icons up for the Dock and the app lists; GTK's does not.
+# Apps started from the shells get it too, so they follow the GTK theme.
+qt_platform_theme() {
+	local d
+	for d in /usr/lib/qt6/plugins/platformthemes /usr/lib64/qt6/plugins/platformthemes; do
+		[[ -e $d/libqgtk3.so ]] && { echo gtk3; return; }
+	done
+	echo ""
 }
 
 resolve_theme() { # $1: setting value, $2: kind
@@ -353,7 +407,12 @@ start_desktop() {
 	local qs gtk
 	qs=$(qs_bin)
 	gtk=$(resolve_theme "$UNDERCOVER_GTK_THEME" themes)
+	local -a qtenv=(
+		QT_QPA_PLATFORMTHEME="$(qt_platform_theme)"
+		QS_ICON_THEME="$(icon_theme)"
+	)
 	local -a env=(
+		"${qtenv[@]}"
 		UNDERCOVER_BIN="$SELF"
 		UNDERCOVER_PROFILE="$PROFILE"
 		UNDERCOVER_WALLPAPER="$(wallpaper_file)"
@@ -371,7 +430,7 @@ start_desktop() {
 	spawn "${qs##*/}" env "${env[@]}" "$qs" -p "$SHELL_DIR"
 	if [[ -n $(macshell) ]]; then
 		macshell_prepare
-		spawn "${qs##*/}" env ${gtk:+GTK_THEME="$gtk"} "$qs" -p "$(macshell)"
+		spawn "${qs##*/}" env "${qtenv[@]}" ${gtk:+GTK_THEME="$gtk"} "$qs" -p "$(macshell)"
 	fi
 }
 
@@ -547,6 +606,7 @@ hypr_on() {
 		code=${code//@START_CMD@/$(lua_str "$start_cmd")}
 		code=${code//@WSRULE@/$(wsrule_lua)}
 		code=${code//@ANIMS@/$(anims_lua)}
+		code=${code//@DARK@/$(mac_dark && echo true || echo false)}
 		code=${code//@PROFILE@/$(lua_str "$PROFILE")}
 		if [[ -n $(macshell) ]]; then
 			code=${code//@MACSHELL@/$(macshell_binds_lua "$(macshell)")}
@@ -697,6 +757,7 @@ titlebars_on() {
 		code=${code//@FONT@/$(lua_str "$font")}
 		code=${code//@PROFILE@/$(lua_str "$PROFILE")}
 		code=${code//@MINWS@/$(lua_str "$(min_ws)")}
+		code=${code//@DARK@/$(mac_dark && echo true || echo false)}
 		hypr_eval "$code"
 		;;
 	legacy)

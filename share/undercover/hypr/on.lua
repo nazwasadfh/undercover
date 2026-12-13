@@ -112,6 +112,14 @@ local GAPS = { hackermode = { 5, 10 } }
 for key, value in pairs(PROFILE_LOOK[PROFILE] or {}) do
 	LOOK[key] = value
 end
+-- macOS in dark mode: the light hairline a dark Mac window has, and a deeper
+-- shadow that still reads on a dark desktop
+if PROFILE == "macos" and @DARK@ then
+	LOOK["general.col.active_border"] = "rgba(ffffff2e)"
+	LOOK["general.col.inactive_border"] = "rgba(ffffff1a)"
+	LOOK["decoration.shadow.color"] = "rgba(0000008c)"
+	LOOK["decoration.shadow.color_inactive"] = "rgba(00000059)"
+end
 
 local function set(path, value)
 	local root, cur, parts = {}, nil, {}

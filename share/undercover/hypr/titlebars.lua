@@ -34,7 +34,13 @@ local STYLES = {
 		},
 	},
 }
-local STYLE = STYLES[@PROFILE@] or STYLES.win10
+-- macOS in dark mode (MacShell's default): the dark grey title bar of a Mac
+-- window, light title, dim grey lights on a window in the back
+STYLES.macos_dark = setmetatable({
+	bar = "rgb(2c2c2e)", text = "rgb(e6e6e6)", inactive = "rgb(8e8e93)", idle = "rgb(4a4a4d)",
+}, { __index = STYLES.macos })
+local PROFILE, DARK = @PROFILE@, @DARK@
+local STYLE = (DARK and STYLES[PROFILE .. "_dark"]) or STYLES[PROFILE] or STYLES.win10
 
 hl.config({
 	plugin = {

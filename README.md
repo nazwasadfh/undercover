@@ -48,7 +48,17 @@ shadows, black arrow cursors and an original dusk wallpaper
 - windows zoom in and out softly when they open and close, and workspaces
   slide sideways like Spaces (your own animations come back on `off`);
 - workspaces stay: a Mac has Spaces, so there is no single desktop here
-  (`UNDERCOVER_ONE_DESKTOP=1` brings it back).
+  (`UNDERCOVER_ONE_DESKTOP=1` brings it back);
+- the title bars follow MacShell's appearance: dark grey with a light title in
+  dark mode (MacShell's default), light grey in light mode, in MacShell's font
+  (Open Runde, installed with the package) unless SF Pro is installed;
+- a macOS GTK theme and icon theme are used when installed (`WhiteSur`,
+  `McMojave`, ...; the dark or light variant to match), for the Dock, the
+  app lists and the apps started from them.
+
+The Quickshell processes of the disguise run with Qt's GTK platform theme. The
+KDE one (`QT_QPA_PLATFORMTHEME=kde` or `qtengine`) looks icons up through
+KIconThemes, which crashed Quickshell (SIGSEGV in `KIconTheme::iconPath`).
 
 The rest of the desktop comes from [MacShell](https://github.com/0-ss/MacShell)
 (MIT), a macOS Tahoe shell for Quickshell with Liquid Glass, when it is found:
