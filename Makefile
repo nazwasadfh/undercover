@@ -7,28 +7,32 @@ APPDIR   = $(PREFIX)/share/applications
 DOCDIR   = $(PREFIX)/share/doc/undercover
 LICDIR   = $(PREFIX)/share/licenses/undercover
 
-WALLPAPER = share/undercover/wallpaper/undercover.png
+# each profile's wallpaper drawing, as PNG (a profile's .jpg wins when present)
+WALLPAPERS = share/undercover/wallpaper/win10.png share/undercover/wallpaper/win11.png
 CURSORS   = build/undercover-cursors
 
 .PHONY: all install uninstall check clean icons
 
-all: $(WALLPAPER) $(CURSORS)
+all: $(WALLPAPERS) $(CURSORS)
 
-$(WALLPAPER): share/undercover/wallpaper/undercover.svg
-	rsvg-convert -w 1920 -h 1080 -o $@ $<
+share/undercover/wallpaper/%.png: share/undercover/wallpaper/%.svg
+	rsvg-convert -w 3840 -h 2160 -o $@ $<
 
 $(CURSORS): tools/make-cursors.py
 	python3 tools/make-cursors.py build
 
-# the shell icons are committed; regenerate them after editing the script
+# the shell icons and the Windows 11 drawing are committed; regenerate them
+# after editing the scripts
 icons:
-	python3 tools/make-icons.py
+	python3 tools/make-icons.py share/undercover/shell/icons
+	python3 tools/make-bloom.py share/undercover/wallpaper/win11.svg
 
 install: all
 	install -Dm755 bin/undercover "$(DESTDIR)$(BINDIR)/undercover"
 	install -Dm644 -t "$(DESTDIR)$(DATADIR)/hypr" share/undercover/hypr/*
 	install -Dm644 -t "$(DESTDIR)$(DATADIR)/shell" share/undercover/shell/*.qml
-	install -Dm644 -t "$(DESTDIR)$(DATADIR)/shell/icons" share/undercover/shell/icons/*
+	install -Dm644 -t "$(DESTDIR)$(DATADIR)/shell/icons" share/undercover/shell/icons/*.svg
+	install -Dm644 -t "$(DESTDIR)$(DATADIR)/shell/icons/dark" share/undercover/shell/icons/dark/*.svg
 	install -Dm644 -t "$(DESTDIR)$(DATADIR)/wallpaper" share/undercover/wallpaper/*
 	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-cursors" $(CURSORS)/index.theme
 	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-cursors/cursors" $(CURSORS)/cursors/*
@@ -46,11 +50,11 @@ check:
 	@if command -v shellcheck >/dev/null; then shellcheck bin/undercover; fi
 	@if command -v luac >/dev/null; then \
 		d=$$(mktemp -d) && \
-		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
-		sed 's/@FONT@/"x"/' share/undercover/hypr/titlebars.lua >"$$d/tb.lua" && \
+		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/; s/@PROFILE@/"win11"/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
+		sed 's/@FONT@/"x"/; s/@PROFILE@/"win11"/' share/undercover/hypr/titlebars.lua >"$$d/tb.lua" && \
 		luac -o /dev/null -p "$$d/on.lua" "$$d/tb.lua" share/undercover/hypr/off.lua; \
 		rc=$$?; rm -f "$$d"/*.lua; rmdir "$$d"; exit $$rc; fi
 
 clean:
-	rm -f $(WALLPAPER)
+	rm -f $(WALLPAPERS)
 	rm -rf build

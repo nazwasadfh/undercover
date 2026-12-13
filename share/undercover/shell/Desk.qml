@@ -14,7 +14,7 @@ Singleton {
 
 	// ------------------------------------------------------------- flyouts
 	// "", "start", "search", "action", "calendar", "volume", "network",
-	// "battery", "tray", "power", "user"
+	// "battery", "tray", "taskview", "quick" (Windows 11 Quick Settings)
 	property string popup: ""
 	property string popupScreen: ""
 	property string searchText: ""
@@ -113,6 +113,85 @@ Singleton {
 
 	// Start menu tiles.
 	readonly property var tiles: root.resolveList(Theme.tiles, [["WebBrowser"], ["FileManager"], ["Email"], ["TerminalEmulator"], ["TextEditor"], ["Calculator"], ["Music", "AudioVideo"], ["Viewer", "Graphics"], ["Office"]])
+
+	// Windows 11 start menu: up to 18 pinned apps.
+	readonly property var startPinned: root.resolveList(Theme.tiles, [["WebBrowser"], ["Email"], ["Calendar"], ["Office", "WordProcessor"], ["Spreadsheet"], ["FileManager"], ["Settings"], ["TerminalEmulator"], ["TextEditor"], ["Calculator"], ["Music", "Audio"], ["Video", "AudioVideo"], ["Viewer", "Graphics"], ["Photography"], ["InstantMessaging", "Chat"], ["Development", "IDE"], ["Game"], ["System", "Monitor"]]).slice(0, 18)
+
+	// Search: the best matches among the apps.
+	function searchApps(text, limit) {
+		const q = (text || "").trim().toLowerCase();
+		if (!q)
+			return [];
+		const scored = [];
+		for (const e of root.apps) {
+			const name = e.name.toLowerCase();
+			const extra = ((e.genericName || "") + " " + (e.keywords || "") + " " + (e.comment || "") + " " + (e.id || "")).toLowerCase();
+			let s = -1;
+			if (name.startsWith(q))
+				s = 0;
+			else if (name.split(/[\s\-_.]+/).some(w => w.startsWith(q)))
+				s = 1;
+			else if (name.indexOf(q) !== -1)
+				s = 2;
+			else if (extra.split(/[\s\-_.;,]+/).some(w => w.startsWith(q)))
+				s = 3;
+			if (s >= 0)
+				scored.push({ s: s, e: e });
+		}
+		scored.sort((a, b) => a.s - b.s || a.e.name.localeCompare(b.e.name));
+		return scored.slice(0, limit || 8).map(x => x.e);
+	}
+
+	function webSearch(text) {
+		root.run(["xdg-open", "https://www.bing.com/search?q=" + encodeURIComponent(text.trim())]);
+		root.closeAll();
+	}
+
+	// ------------------------------------------------------------- recent files
+	// "Recommended" in the Windows 11 start menu: the files apps opened last,
+	// from the freedesktop recently-used list.
+	property var recent: []
+	FileView {
+		id: recentFile
+		path: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/recently-used.xbel"
+		watchChanges: true
+		printErrors: false
+		onFileChanged: reload()
+		onLoaded: root.parseRecent(recentFile.text())
+	}
+	function parseRecent(xml) {
+		const out = [];
+		const re = /<bookmark\s([^>]*)>/g;
+		let m;
+		while ((m = re.exec(xml)) !== null) {
+			const href = (m[1].match(/href="([^"]*)"/) || [])[1];
+			const when = (m[1].match(/(?:modified|visited)="([^"]*)"/) || [])[1];
+			if (!href || !href.startsWith("file://"))
+				continue;
+			let name = href.slice(href.lastIndexOf("/") + 1);
+			try {
+				name = decodeURIComponent(name);
+			} catch (e) {}
+			out.push({ href: href.replace(/&amp;/g, "&"), name: name.replace(/&amp;/g, "&"), time: new Date(when || 0) });
+		}
+		out.sort((a, b) => b.time - a.time);
+		const seen = {};
+		root.recent = out.filter(r => !seen[r.href] && (seen[r.href] = true)).slice(0, 6);
+	}
+	function when(date) {
+		const now = root.clock.date;
+		const mins = Math.floor((now - date) / 60000);
+		if (mins < 1)
+			return "Just now";
+		if (mins < 60)
+			return mins + "m ago";
+		if (mins < 24 * 60 && now.getDate() === date.getDate())
+			return Math.floor(mins / 60) + "h ago";
+		const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+		if (date.toDateString() === y.toDateString())
+			return "Yesterday at " + Qt.formatTime(date, "h:mm AP");
+		return Qt.formatDate(date, now.getFullYear() === date.getFullYear() ? "MMM d" : "MMM d, yyyy");
+	}
 
 	readonly property var settingsApp: {
 		for (const id of ["systemsettings", "org.kde.systemsettings", "org.gnome.Settings", "gnome-control-center", "garuda-settings-manager", "xfce-settings-manager", "nwg-look"]) {

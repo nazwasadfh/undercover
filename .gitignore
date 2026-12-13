@@ -1,4 +1,4 @@
-share/undercover/wallpaper/undercover.png
+share/undercover/wallpaper/*.png
 pkg/
 src/
 *.pkg.tar.*

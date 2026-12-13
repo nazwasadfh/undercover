@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# undercover: make a Hyprland session look like Windows 10, and back again.
+# undercover: make a Hyprland session look like Windows 10 or 11, and back again.
 #
 # Nothing in the user's configuration is edited. Everything is applied to the
 # running session (hyprctl, a Quickshell desktop from /usr/share/undercover)
@@ -8,8 +8,9 @@
 
 set -uo pipefail
 
-VERSION=0.2.0
+VERSION=0.3.0
 PROG=${0##*/}
+PROFILES=(win10 win11)
 
 SELF=$(readlink -f -- "${BASH_SOURCE[0]}")
 if [[ -n ${UNDERCOVER_SHARE:-} ]]; then
@@ -58,6 +59,7 @@ need_session() {
 }
 
 is_active() { [[ -f $STATE/active ]]; }
+active_profile() { cat "$STATE/profile" 2>/dev/null || echo win10; }
 
 qs_bin() { command -v qs || command -v quickshell; }
 
@@ -102,15 +104,40 @@ hypr_eval() {
 # The installed font closest to Segoe UI.
 ui_font() {
 	local f
-	for f in "Segoe UI" "Selawik" "Open Sans" "Noto Sans" "DejaVu Sans"; do
+	local -a fonts=("Segoe UI" "Selawik" "Open Sans" "Noto Sans" "DejaVu Sans")
+	[[ $PROFILE == win11 ]] && fonts=("Segoe UI Variable Text" "Segoe UI Variable" "${fonts[@]}")
+	for f in "${fonts[@]}"; do
 		fc-list -q "$f" 2>/dev/null && { echo "$f"; return; }
 	done
 	echo "Sans"
 }
 
-# Find an installed theme of a given kind whose name looks like Windows 10.
-# $1: themes|cursors
+# Find an installed theme of a given kind whose name looks like the profile's
+# Windows (Windows 11 falls back to Windows 10 themes). $1: themes|cursors
+theme_matches() { # $1: theme name, $2: win10|win11
+	case $2:$1 in
+	win11:[Ww]indows-11* | win11:[Ww]indows11* | win11:[Ww]in11* | win11:Win-11* | win11:We11* | win11:Fluent*) ;;
+	*:[Ww]indows-10* | *:[Ww]indows10* | *:[Ww]in10* | *:We10X* | *:Win-10*) ;;
+	*) return 1 ;;
+	esac
+}
+
 find_theme() {
+	local kind=$1 dir name want
+	for want in "$PROFILE" win10; do
+		find_theme_for "$kind" "$want" && return 0
+		[[ $want == win10 ]] && break
+	done
+	# our own Windows-style cursors, when installed
+	if [[ $kind == cursors ]]; then
+		for dir in "$HOME/.local/share/icons" /usr/share/icons /usr/local/share/icons; do
+			[[ -d $dir/undercover-cursors/cursors ]] && { echo undercover-cursors; return 0; }
+		done
+	fi
+	return 1
+}
+
+find_theme_for() { # $1: themes|cursors, $2: profile
 	local kind=$1 dir name
 	local -a dirs=("$HOME/.local/share/themes" "$HOME/.themes" /usr/share/themes)
 	[[ $kind == cursors ]] && dirs=("$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons)
@@ -118,10 +145,7 @@ find_theme() {
 		[[ -d $dir ]] || continue
 		for name in "$dir"/*; do
 			[[ -d $name ]] || continue
-			case ${name##*/} in
-			[Ww]indows-10* | [Ww]indows10* | [Ww]in10* | We10X* | Win-10*) ;;
-			*) continue ;;
-			esac
+			theme_matches "${name##*/}" "$2" || continue
 			case $kind in
 			themes) [[ -d $name/gtk-3.0 ]] || continue ;;
 			cursors) [[ -d $name/cursors || -f $name/manifest.hl ]] || continue ;;
@@ -130,12 +154,6 @@ find_theme() {
 			return 0
 		done
 	done
-	# our own Windows-style cursors, when installed
-	if [[ $kind == cursors ]]; then
-		for dir in "$HOME/.local/share/icons" /usr/share/icons /usr/local/share/icons; do
-			[[ -d $dir/undercover-cursors/cursors ]] && { echo undercover-cursors; return 0; }
-		done
-	fi
 	return 1
 }
 
@@ -235,7 +253,9 @@ hide_shell() {
 	local -a pids=()
 	mkdir -p "$STATE/hidden"
 	while read -r pid; do
-		dir=$STATE/hidden/$((n++))
+		# entries from an earlier profile are still there when switching
+		while [[ -e $STATE/hidden/$n ]]; do ((n++)); done
+		dir=$STATE/hidden/$n
 		mkdir -p "$dir"
 		cp "/proc/$pid/cmdline" "$dir/cmdline" 2>/dev/null &&
 			cp "/proc/$pid/environ" "$dir/environ" 2>/dev/null &&
@@ -278,22 +298,24 @@ show_shell() {
 }
 
 # ---------------------------------------------------------------- our desktop
+# The profile's wallpaper: win10.jpg / win11.jpg when present, else the PNG the
+# package builds from the profile's SVG drawing.
 wallpaper_file() {
-	local jpg=$SHARE/wallpaper/wallpaper.jpg png=$SHARE/wallpaper/undercover.png cache
+	local dir=$SHARE/wallpaper ext cache
 	if [[ -n $UNDERCOVER_WALLPAPER && -r $UNDERCOVER_WALLPAPER ]]; then
 		readlink -f -- "$UNDERCOVER_WALLPAPER"
-	elif [[ -r $jpg ]]; then
-		printf '%s\n' "$jpg"
-	elif [[ -r $png ]]; then
-		printf '%s\n' "$png"
-	else # running from the source tree: build it once
-		cache=${XDG_CACHE_HOME:-$HOME/.cache}/undercover/undercover.png
-		if [[ ! -r $cache ]] && have rsvg-convert; then
-			mkdir -p "${cache%/*}"
-			rsvg-convert -w 1920 -h 1080 -o "$cache" "$SHARE/wallpaper/undercover.svg" || rm -f "$cache"
-		fi
-		[[ -r $cache ]] && printf '%s\n' "$cache"
+		return
 	fi
+	for ext in jpg png; do
+		[[ -r $dir/$PROFILE.$ext ]] && { printf '%s\n' "$dir/$PROFILE.$ext"; return; }
+	done
+	# running from the source tree: build it once
+	cache=${XDG_CACHE_HOME:-$HOME/.cache}/undercover/$PROFILE.png
+	if [[ ! -r $cache || $dir/$PROFILE.svg -nt $cache ]] && have rsvg-convert && [[ -r $dir/$PROFILE.svg ]]; then
+		mkdir -p "${cache%/*}"
+		rsvg-convert -w 3840 -h 2160 -o "$cache" "$dir/$PROFILE.svg" || rm -f "$cache"
+	fi
+	[[ -r $cache ]] && printf '%s\n' "$cache"
 }
 
 start_desktop() {
@@ -302,6 +324,7 @@ start_desktop() {
 	gtk=$(resolve_theme "$UNDERCOVER_GTK_THEME" themes)
 	local -a env=(
 		UNDERCOVER_BIN="$SELF"
+		UNDERCOVER_PROFILE="$PROFILE"
 		UNDERCOVER_WALLPAPER="$(wallpaper_file)"
 		UNDERCOVER_PINNED="$UNDERCOVER_PINNED"
 		UNDERCOVER_TILES="$UNDERCOVER_TILES"
@@ -338,15 +361,24 @@ hypr_on() {
 		code=${code//@START_KEY@/$start_key}
 		code=${code//@START_CMD@/$(lua_str "$start_cmd")}
 		code=${code//@WSRULE@/$(wsrule_lua)}
+		code=${code//@PROFILE@/$(lua_str "$PROFILE")}
 		hypr_eval "$code"
 		;;
 	legacy)
 		local batch
-		batch=$(grep -v '^\s*\(#\|$\)' "$SHARE/hypr/on.legacy" | sed 's/^/keyword /' | paste -sd ';')
+		batch=$(legacy_lines on | sed 's/^/keyword /' | paste -sd ';')
 		$start_key && batch+=";keyword bindr SUPER, SUPER_L, exec, $start_cmd"
 		hyprctl --batch "$batch" >/dev/null
 		;;
 	esac
+}
+
+# A hyprlang keyword list and the profile's additions to it ($1: on|titlebars).
+legacy_lines() {
+	local f
+	for f in "$SHARE/hypr/$1.legacy" "$SHARE/hypr/$1-$PROFILE.legacy"; do
+		[[ -r $f ]] && grep -v '^\s*\(#\|$\)' "$f"
+	done
 }
 
 # The user's workspace rule for all workspaces (selector ""), as a Lua table.
@@ -443,11 +475,12 @@ titlebars_on() {
 	lua)
 		code=$(<"$SHARE/hypr/titlebars.lua")
 		code=${code//@FONT@/$(lua_str "$font")}
+		code=${code//@PROFILE@/$(lua_str "$PROFILE")}
 		hypr_eval "$code"
 		;;
 	legacy)
 		local batch
-		batch=$(grep -v '^\s*\(#\|$\)' "$SHARE/hypr/titlebars.legacy" | sed "s/@FONT@/$font/; s/^/keyword /" | paste -sd ';')
+		batch=$(legacy_lines titlebars | sed "s/@FONT@/$font/; s/^/keyword /" | paste -sd ';')
 		hyprctl --batch "$batch" >/dev/null
 		;;
 	esac
@@ -490,13 +523,33 @@ check_deps() {
 	[[ -f $SHELL_DIR/shell.qml ]] || die "data directory not found: $SHELL_DIR"
 }
 
+need_profile() { # $1: command
+	[[ -n $PROFILE ]] && return 0
+	say "'$1' needs a profile: $(profile_flags)"
+	say "for example: $PROG --win10 $1"
+	exit 2
+}
+
+profile_flags() {
+	local p out=
+	for p in "${PROFILES[@]}"; do out+=${out:+ or }--$p; done
+	printf '%s\n' "$out"
+}
+
 cmd_on() {
 	need_session
-	is_active && { say "already on"; return 0; }
+	if is_active; then
+		local current
+		current=$(active_profile)
+		[[ $current == "$PROFILE" ]] && { say "already on ($PROFILE)"; return 0; }
+		say "switching from $current to $PROFILE"
+		PROFILE=$current undo keep-shell
+	fi
 	check_deps
 	mkdir -p "$STATE"
 	: >"$STATE/log"
-	rm -f "$STATE/floated"
+	rm -f "$STATE/floated" "$STATE/gathered"
+	echo "$PROFILE" >"$STATE/profile"
 	hypr_mode >"$STATE/mode"
 	hide_shell
 	# loading a plugin reloads the Hyprland config: do it before our changes
@@ -510,6 +563,16 @@ cmd_on() {
 cmd_off() {
 	need_session
 	is_active || [[ -d $STATE/hidden ]] || { say "already off"; return 0; }
+	local current
+	current=$(active_profile)
+	[[ $current == "$PROFILE" ]] ||
+		die "the active profile is $current, not $PROFILE: run '$PROG --$current off'"
+	undo
+}
+
+# Put everything back. Used by off, and by on when it switches profiles
+# (with keep-shell: the user's own shell stays hidden then).
+undo() {
 	stop_desktop
 	restore_minimized
 	ungather_windows
@@ -517,18 +580,20 @@ cmd_off() {
 	titlebars_off
 	hypr_off
 	cursor_off
-	show_shell
-	rm -f "$STATE/active"
+	if [[ ${1:-} != keep-shell ]]; then
+		show_shell
+	fi
+	rm -f "$STATE/active" "$STATE/profile"
 }
 
 cmd_toggle() {
 	need_session
-	if is_active; then cmd_off; else cmd_on; fi
+	if is_active && [[ $(active_profile) == "$PROFILE" ]]; then cmd_off; else cmd_on; fi
 }
 
 cmd_status() {
 	need_session
-	if is_active; then echo on; else echo off; fi
+	if is_active; then echo "on ($(active_profile))"; else echo off; fi
 }
 
 # Talk to the running undercover desktop.
@@ -540,32 +605,63 @@ cmd_ipc() {
 
 usage() {
 	cat <<EOF
-$PROG $VERSION: make Hyprland look like Windows 10
+$PROG $VERSION: make Hyprland look like Windows, and back again
 
-usage: $PROG [command]
+usage: $PROG --PROFILE [on|off|toggle]
+       $PROG status|start-menu|search|action-center
 
-  (none), toggle   switch the disguise on or off
-  on               switch it on
+profiles:
+  --win10          Windows 10 (dark taskbar, tiles in the start menu)
+  --win11          Windows 11 (centred taskbar, light theme, rounded corners)
+
+commands:
+  on               switch the disguise on (switches over from another profile)
   off              switch it off and bring the normal desktop back
-  status           print "on" or "off"
+  toggle           on or off (the default when only a profile is given)
+  status           print "on (PROFILE)" or "off"
   start-menu       open or close the start menu
-  search           open the search pane
-  action-center    open or close the Action Center
+  search           open the search
+  action-center    open or close the Action Center / notification centre
   help             show this text
 
 Settings: $CONFIG_FILE (see /usr/share/doc/undercover/undercover.conf.example)
 EOF
 }
 
-case ${1:-toggle} in
-toggle) cmd_toggle ;;
-on) cmd_on ;;
-off) cmd_off ;;
+PROFILE=
+CMD=
+for arg in "$@"; do
+	case $arg in
+	--win10 | --win11 | --profile=*)
+		p=${arg#--}
+		p=${p#profile=}
+		[[ " ${PROFILES[*]} " == *" $p "* ]] || die "unknown profile: $p (there are: ${PROFILES[*]})"
+		[[ -z $PROFILE || $PROFILE == "$p" ]] || die "give only one profile"
+		PROFILE=$p
+		;;
+	-h | --help | help) usage; exit 0 ;;
+	-V | --version | version) echo "$PROG $VERSION"; exit 0 ;;
+	-*) say "unknown option: $arg"; usage >&2; exit 2 ;;
+	*)
+		[[ -z $CMD ]] || die "one command at a time (got '$CMD' and '$arg')"
+		CMD=$arg
+		;;
+	esac
+done
+
+if [[ -z $CMD && -z $PROFILE ]]; then
+	say "no profile given: use $(profile_flags)"
+	say "for example: $PROG --win10 on (see '$PROG --help')"
+	exit 2
+fi
+
+case ${CMD:-toggle} in
+toggle) need_profile toggle; cmd_toggle ;;
+on) need_profile on; cmd_on ;;
+off) need_profile off; cmd_off ;;
 status) cmd_status ;;
 start-menu) cmd_ipc toggleStart ;;
 search) cmd_ipc openSearch ;;
 action-center) cmd_ipc toggleActionCenter ;;
--h | --help | help) usage ;;
--V | --version | version) echo "$PROG $VERSION" ;;
-*) usage >&2; exit 2 ;;
+*) say "unknown command: $CMD"; usage >&2; exit 2 ;;
 esac

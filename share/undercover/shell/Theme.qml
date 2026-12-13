@@ -3,9 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Windows 10 (20H2, dark "Windows mode", default blue accent) look.
+// Windows 10 (20H2, dark "Windows mode", default blue accent) look, and the
+// Windows 11 (23H2, light mode) one in the f* properties ("Fluent").
 Singleton {
 	id: root
+
+	// win10 or win11, from `undercover --win10 / --win11`
+	readonly property string profile: Quickshell.env("UNDERCOVER_PROFILE") || "win10"
+	readonly property bool win11: root.profile === "win11"
 
 	// colours
 	readonly property color accent: "#0078d7"
@@ -34,6 +39,48 @@ Singleton {
 	readonly property int fontBody: 14
 	readonly property int fontTitle: 20
 
+	// Windows 11, light mode
+	readonly property color fAccent: "#005fb8"
+	readonly property color fAccentHover: "#1a6fc2"
+	readonly property color fAccentPress: "#3a83c9"
+	readonly property color fAccentText: "#003e92"
+	readonly property color fText: "#1b1b1b"
+	readonly property color fTextDim: "#5f5f5f"
+	readonly property color fTextDisabled: "#a0a0a0"
+	readonly property color fTaskbar: "#d9eef2f6" // acrylic, blurred by Hyprland
+	readonly property color fTaskbarEdge: "#1f000000"
+	readonly property color fFlyout: "#e6f2f4f7"
+	readonly property color fFlyoutSolid: "#f3f3f3"
+	readonly property color fFooter: "#0a000000"
+	readonly property color fStroke: "#21000000"
+	readonly property color fDivider: "#14000000"
+	readonly property color fCard: "#b3ffffff"
+	readonly property color fCardHover: "#d9ffffff"
+	readonly property color fHover: "#0f000000"
+	readonly property color fPress: "#08000000"
+	readonly property color fActive: "#0c000000"
+	readonly property color fTaskHover: "#99ffffff" // buttons on the taskbar
+	readonly property color fTaskActive: "#d9ffffff"
+	readonly property color fControl: "#b3ffffff" // text fields, sliders' thumbs
+	readonly property color fControlStroke: "#29000000"
+	readonly property int fRadius: 8
+	readonly property int fRadiusSmall: 4
+	readonly property int fTaskbarHeight: 48
+	readonly property string fFont: {
+		const have = Qt.fontFamilies();
+		for (const f of ["Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Selawik", "Inter", "Open Sans", "Noto Sans", "DejaVu Sans"])
+			if (have.indexOf(f) !== -1)
+				return f;
+		return "sans-serif";
+	}
+	readonly property string fFontDisplay: {
+		const have = Qt.fontFamilies();
+		for (const f of ["Segoe UI Variable Display", "Segoe UI Variable"])
+			if (have.indexOf(f) !== -1)
+				return f;
+		return root.fFont;
+	}
+
 	// The closest installed relative of Segoe UI.
 	readonly property string font: {
 		const have = Qt.fontFamilies();
@@ -58,8 +105,10 @@ Singleton {
 	readonly property string tiles: Quickshell.env("UNDERCOVER_TILES") || ""
 	readonly property string userName: Quickshell.env("UNDERCOVER_USER_NAME") || Quickshell.env("USER") || "User"
 
-	function icon(name) {
-		return Qt.resolvedUrl("icons/" + name + ".svg");
+	// dark: the dark glyphs drawn for light backgrounds (Windows 11)
+	function icon(name, dark) {
+		const dir = dark && !name.startsWith("w11-") ? "icons/dark/" : "icons/";
+		return Qt.resolvedUrl(dir + name + ".svg");
 	}
 
 	function appIcon(name) {

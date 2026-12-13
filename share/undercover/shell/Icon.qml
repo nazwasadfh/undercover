@@ -5,7 +5,8 @@ Image {
 	id: root
 	property string name: ""
 	property real size: 16
-	source: root.name ? Theme.icon(root.name) : ""
+	property bool dark: false
+	source: root.name ? Theme.icon(root.name, root.dark) : ""
 	width: root.size
 	height: root.size
 	sourceSize.width: root.size * 2

@@ -1,21 +1,40 @@
 # undercover
 
 One command turns a Hyprland session into something that looks like Windows 10
-from across the room. A second one puts everything back, like `kali-undercover`
-does on Kali Linux.
+or Windows 11 from across the room. A second one puts everything back, like
+`kali-undercover` does on Kali Linux.
 
 ```
-undercover          # switch on or off
-undercover on
-undercover off
-undercover status
+undercover --win10 on     # the Windows 10 disguise
+undercover --win10 off    # back to your desktop
+undercover --win11 on     # the Windows 11 disguise (switches over from win10)
+undercover --win11 off
+undercover --win11        # on or off
+undercover status         # "on (win11)" or "off"
 ```
+
+A profile is required: `undercover on` without `--win10` or `--win11` is an
+error, and so is `off` with a profile other than the active one.
+
+## Profiles
+
+| | `--win10` | `--win11` |
+| --- | --- | --- |
+| Taskbar | dark, apps on the left, "Type here to search" box, Action Center button | light acrylic (blurred), centred Start, search pill, Task View and apps, the active app marked with a blue pill; network, volume and battery in one button; clock with a bell |
+| Start menu | app list, live tiles | centred: search box, 18 pinned apps, "All apps", "Recommended" files (the recently used files list), the user and power menus. Typing searches; results with "Best match" and a details pane |
+| Quick panels | Action Center, separate flyouts for network, volume, battery and calendar | Quick Settings (Wi-Fi with a network page, Bluetooth, Airplane mode, Energy saver, Night light, Do not disturb, brightness, volume with an output page) and the notification centre with a calendar and Focus |
+| Windows | square, 1 px blue border, no blur | rounded corners, a soft grey edge, bigger shadows, blur behind translucent windows and panels |
+| Title bars | white, 30 px | light grey, 32 px, wider caption buttons |
+| Wallpaper | `wallpaper/win10.jpg`, else `win10.svg` | `wallpaper/win11.jpg` if you add one, else `win11.svg` (an original blue bloom) |
+
+Both share the window layout, the single desktop, Task View, the cursors, the
+notification server and the UAC dialog described below.
 
 It works on **Arch** and on **Artix** (dinit, OpenRC, runit, s6). No service
 manager is used: everything happens in the user session. The power menu uses
 `loginctl`, which both systemd and elogind provide.
 
-## What changes
+## What changes (Windows 10 profile)
 
 The whole desktop is drawn by undercover's own Quickshell config
 (`/usr/share/undercover/shell`), started with `qs -p`, so your Quickshell
@@ -35,7 +54,7 @@ configs are not touched.
 | One desktop | Windows has no workspaces, so all windows come to the workspace that was open when undercover started. A taskbar click brings the window to you instead of switching workspaces; new windows sent elsewhere by rules come here too; switching to another workspace (by a key bind or an app asking for focus) brings its windows to this desktop. Windows on special workspaces (scratchpads) come when clicked. `undercover off` sends every window back where it came from |
 | Windows | a white title bar with ─ □ ✕ (the hyprbars plugin, when installed), no gaps, square corners, a 1 px #0078D7 border, a shadow, no blur and no animations; the effects of the borders-plus-plus and dynamic-cursors plugins are turned off meanwhile |
 | Cursor | the bundled Windows-style `undercover-cursors` theme (or an installed theme like `Windows-10`/`We10X`) |
-| Wallpaper | `share/undercover/wallpaper/wallpaper.jpg` when present; otherwise a built-in drawing in the style of the Windows 10 wallpaper. A Recycle Bin icon on the desktop |
+| Wallpaper | `share/undercover/wallpaper/win10.jpg` when present; otherwise a built-in drawing in the style of the Windows 10 wallpaper. A Recycle Bin icon on the desktop |
 
 ## What it leaves alone
 
@@ -97,16 +116,17 @@ shortcut, add it yourself.
 Hyprland with a Lua config:
 
 ```lua
-hl.bind("SUPER + CTRL + U", hl.dsp.exec_cmd("undercover"))
+hl.bind("SUPER + CTRL + U", hl.dsp.exec_cmd("undercover --win11"))
 ```
 
 Classic `hyprland.conf`:
 
 ```
-bind = SUPER CTRL, U, exec, undercover
+bind = SUPER CTRL, U, exec, undercover --win11
 ```
 
-There is also an "Undercover" entry in the application menu. Other commands,
+There is also an "Undercover" entry in the application menu (Windows 10, with
+a Windows 11 action in its right-click menu). Other commands,
 handy for your own shortcuts: `undercover start-menu`, `undercover search`,
 `undercover action-center`.
 
@@ -133,7 +153,7 @@ the pinned apps and Start menu tiles.
 
 ## License
 
-MIT. The icons, cursors and the fallback wallpaper (`undercover.svg`) are
-original drawings from this repository. `wallpaper.jpg` is Microsoft's
+MIT. The icons, cursors and the drawn wallpapers (`win10.svg`, `win11.svg`)
+are original drawings from this repository. `win10.jpg` is Microsoft's
 Windows 10 wallpaper: it is not covered by the MIT license and should not be
 published with the repository.

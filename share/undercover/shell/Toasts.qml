@@ -14,22 +14,24 @@ PanelWindow {
 
 	screen: root.bar.screen
 	visible: root.primary && Desk.toasts.length > 0 && Desk.popup !== "action"
+	// Windows 11 toasts float with a margin and a shadow
+	readonly property int gap: Theme.win11 ? 12 : 8
 	anchors {
 		right: true
 		bottom: true
 	}
 	exclusionMode: ExclusionMode.Normal
 	exclusiveZone: 0
-	implicitWidth: 364 + 16
-	implicitHeight: Math.max(1, stack.implicitHeight + 16)
+	implicitWidth: 364 + 2 * root.gap
+	implicitHeight: Math.max(1, stack.implicitHeight + 2 * root.gap)
 	WlrLayershell.layer: WlrLayer.Overlay
 	WlrLayershell.namespace: "undercover-toast"
 	color: "transparent"
 
 	Column {
 		id: stack
-		x: 8
-		y: 8
+		x: root.gap
+		y: root.gap
 		spacing: 8
 		width: 364
 		Repeater {

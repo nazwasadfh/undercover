@@ -10,12 +10,13 @@
 # Notification daemons to stop while undercover (the taskbar has its own).
 #UNDERCOVER_NOTIFY_DAEMONS="mako dunst swaync fnott"
 
-# Own wallpaper instead of the built-in one.
+# Own wallpaper instead of the profile's built-in one (for every profile).
 #UNDERCOVER_WALLPAPER="$HOME/Pictures/win10.jpg"
 
-# Themes: "auto" picks an installed theme named like Windows-10, Win10 or
-# We10X (cursors fall back to the bundled undercover-cursors); "none" turns
-# it off; any other value is a theme name.
+# Themes: "auto" picks an installed theme named like the profile's Windows:
+# Windows-11, Win11 or Fluent for --win11, then Windows-10, Win10 or We10X
+# (cursors fall back to the bundled undercover-cursors); "none" turns it off;
+# any other value is a theme name.
 # The GTK theme applies to apps started from the start menu only.
 #UNDERCOVER_GTK_THEME=auto
 #UNDERCOVER_CURSOR_THEME=auto
@@ -23,7 +24,7 @@
 # 1: a tap on the Windows key opens the start menu.
 #UNDERCOVER_START_KEY=1
 
-# 1: white Windows title bars with minimize / maximize / close
+# 1: light Windows title bars with minimize / maximize / close
 # (needs the hyprbars plugin: hyprpm add https://github.com/hyprwm/hyprland-plugins).
 #UNDERCOVER_TITLEBARS=1
 # Path to hyprbars.so, when it is not in the usual hyprpm places.
@@ -39,7 +40,8 @@
 # back to its workspace. 0: workspaces work as usual.
 #UNDERCOVER_ONE_DESKTOP=1
 
-# Apps pinned to the taskbar and tiles in the start menu: desktop file ids
-# (firefox.desktop) or categories (WebBrowser), separated by spaces.
+# Apps pinned to the taskbar, and the start menu's tiles (Windows 10) or
+# pinned apps (Windows 11): desktop file ids (firefox.desktop) or categories
+# (WebBrowser), separated by spaces.
 #UNDERCOVER_PINNED="org.kde.dolphin firefox"
 #UNDERCOVER_TILES="firefox thunderbird Calculator"

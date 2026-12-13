@@ -46,29 +46,7 @@ PanelWindow {
 
 	readonly property string query: Desk.searchText.trim().toLowerCase()
 
-	readonly property var results: {
-		const q = root.query;
-		if (!q)
-			return [];
-		const scored = [];
-		for (const e of Desk.apps) {
-			const name = e.name.toLowerCase();
-			const extra = ((e.genericName || "") + " " + (e.keywords || "") + " " + (e.comment || "") + " " + (e.id || "")).toLowerCase();
-			let s = -1;
-			if (name.startsWith(q))
-				s = 0;
-			else if (name.split(/[\s\-_.]+/).some(w => w.startsWith(q)))
-				s = 1;
-			else if (name.indexOf(q) !== -1)
-				s = 2;
-			else if (extra.split(/[\s\-_.;,]+/).some(w => w.startsWith(q)))
-				s = 3;
-			if (s >= 0)
-				scored.push({ s: s, e: e });
-		}
-		scored.sort((a, b) => a.s - b.s || a.e.name.localeCompare(b.e.name));
-		return scored.slice(0, 8).map(x => x.e);
-	}
+	readonly property var results: Desk.searchApps(root.query, 8)
 
 	// list rows: best match, apps, then "search the web"
 	readonly property int rowCount: root.results.length + (root.query ? 1 : 0)
@@ -81,8 +59,7 @@ PanelWindow {
 			root.webSearch();
 	}
 	function webSearch() {
-		Desk.run(["xdg-open", "https://www.bing.com/search?q=" + encodeURIComponent(Desk.searchText.trim())]);
-		Desk.closeAll();
+		Desk.webSearch(Desk.searchText);
 	}
 
 	// the real text field (the taskbar box only mirrors it)

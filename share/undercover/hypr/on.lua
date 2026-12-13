@@ -1,7 +1,9 @@
--- undercover: switch the running Hyprland (Lua config) to a Windows 10 look.
+-- undercover: switch the running Hyprland (Lua config) to a Windows look.
 -- Sent with `hyprctl eval`. The values it replaces are kept in _G.__undercover
 -- inside Hyprland and put back by off.lua. Nothing is written to disk.
+-- @PROFILE@ (win10 / win11) and the other @...@ are filled in by the script.
 local U = rawget(_G, "__undercover") or {}
+local PROFILE = @PROFILE@
 
 local LOOK = {
 	["general.gaps_in"] = 0,
@@ -24,6 +26,32 @@ local LOOK = {
 	["plugin.dynamic_cursors.enabled"] = false,
 	["plugin.hyprfocus.enable"] = false,
 }
+
+-- Windows 11: rounded corners, a soft grey edge, bigger shadows, and blur
+-- behind the translucent taskbar and flyouts (acrylic).
+local PROFILE_LOOK = {
+	win11 = {
+		["general.col.active_border"] = "rgba(5c5c5c66)",
+		["general.col.inactive_border"] = "rgba(8c8c8c4d)",
+		["decoration.rounding"] = 8,
+		["decoration.rounding_power"] = 2.0,
+		["decoration.blur.enabled"] = true,
+		["decoration.blur.size"] = 22,
+		["decoration.blur.passes"] = 3,
+		["decoration.blur.noise"] = 0.02,
+		["decoration.blur.contrast"] = 1.0,
+		["decoration.blur.brightness"] = 1.0,
+		["decoration.blur.vibrancy"] = 0.2,
+		["decoration.blur.popups"] = false,
+		["decoration.shadow.range"] = 30,
+		["decoration.shadow.render_power"] = 3,
+		["decoration.shadow.color"] = "rgba(00000047)",
+		["decoration.shadow.color_inactive"] = "rgba(00000026)",
+	},
+}
+for key, value in pairs(PROFILE_LOOK[PROFILE] or {}) do
+	LOOK[key] = value
+end
 
 local function set(path, value)
 	local root, cur, parts = {}, nil, {}
@@ -73,6 +101,22 @@ local ok, rule = pcall(hl.workspace_rule, { workspace = "", gaps_out = 0, gaps_i
 if ok then
 	pcall(function() rule:set_enabled(true) end)
 	U.wsrule = rule
+end
+
+-- Acrylic: blur what is behind the translucent parts of our panels.
+for _, rule in ipairs(U.layer_rules or {}) do
+	pcall(function() rule:set_enabled(false) end)
+end
+U.layer_rules = {}
+if PROFILE == "win11" then
+	local ok, rule = pcall(hl.layer_rule, {
+		match = { namespace = "^undercover-(taskbar|start|flyout|quick|notifications|toast)$" },
+		blur = true,
+		ignore_alpha = 0.3,
+	})
+	if ok and rule then
+		U.layer_rules[#U.layer_rules + 1] = rule
+	end
 end
 
 U.set = set

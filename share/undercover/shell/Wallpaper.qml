@@ -41,6 +41,7 @@ PanelWindow {
 		y: 6
 		width: 76
 		height: 74
+		radius: Theme.win11 ? 4 : 0
 		color: bin.selected ? "#664aa3df" : (binArea.containsMouse ? "#334aa3df" : "transparent")
 		border.width: bin.selected || binArea.containsMouse ? 1 : 0
 		border.color: "#994aa3df"
