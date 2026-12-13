@@ -608,6 +608,7 @@ usage() {
 $PROG $VERSION: make Hyprland look like Windows, and back again
 
 usage: $PROG --PROFILE [on|off|toggle]
+       $PROG [off]      (while it is on: switch it off, no profile needed)
        $PROG status|start-menu|search|action-center
 
 profiles:
@@ -648,6 +649,16 @@ for arg in "$@"; do
 		;;
 	esac
 done
+
+# While the disguise is on, no profile is needed: the active one is used,
+# so a bare 'undercover' (or 'undercover off') brings the desktop back.
+if [[ -z $PROFILE && ${CMD:-toggle} == @(toggle|on|off) && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+	need_session
+	if is_active; then
+		PROFILE=$(active_profile)
+		CMD=${CMD:-off}
+	fi
+fi
 
 if [[ -z $CMD && -z $PROFILE ]]; then
 	say "no profile given: use $(profile_flags)"

@@ -10,11 +10,14 @@ undercover --win10 off    # back to your desktop
 undercover --win11 on     # the Windows 11 disguise (switches over from win10)
 undercover --win11 off
 undercover --win11        # on or off
+undercover                # while it is on: back to your desktop
 undercover status         # "on (win11)" or "off"
 ```
 
-A profile is required: `undercover on` without `--win10` or `--win11` is an
-error, and so is `off` with a profile other than the active one.
+While the disguise is off, a profile is required: `undercover` or
+`undercover on` without `--win10` or `--win11` is an error. While it is on,
+`undercover` and `undercover off` switch off the active profile, whichever it
+is; `off` with a profile other than the active one is an error.
 
 ## Profiles
 
@@ -25,7 +28,7 @@ error, and so is `off` with a profile other than the active one.
 | Quick panels | Action Center, separate flyouts for network, volume, battery and calendar | Quick Settings (Wi-Fi with a network page, Bluetooth, Airplane mode, Energy saver, Night light, Do not disturb, brightness, volume with an output page) and the notification centre with a calendar and Focus |
 | Windows | square, 1 px blue border, no blur | rounded corners, a soft grey edge, bigger shadows, blur behind translucent windows and panels |
 | Title bars | white, 30 px | light grey, 32 px, wider caption buttons |
-| Wallpaper | `wallpaper/win10.jpg`, else `win10.svg` | `wallpaper/win11.jpg` if you add one, else `win11.svg` (an original blue bloom) |
+| Wallpaper | `wallpaper/win10.jpg`, else `win10.svg` | `wallpaper/win11.jpg`, else `win11.svg` (an original blue bloom) |
 
 Both share the window layout, the single desktop, Task View, the cursors, the
 notification server and the UAC dialog described below.
@@ -154,6 +157,6 @@ the pinned apps and Start menu tiles.
 ## License
 
 MIT. The icons, cursors and the drawn wallpapers (`win10.svg`, `win11.svg`)
-are original drawings from this repository. `win10.jpg` is Microsoft's
-Windows 10 wallpaper: it is not covered by the MIT license and should not be
-published with the repository.
+are original drawings from this repository. `win10.jpg` and `win11.jpg` are
+Microsoft's Windows wallpapers: they are not covered by the MIT license and
+should not be published with the repository.
