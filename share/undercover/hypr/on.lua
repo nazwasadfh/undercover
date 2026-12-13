@@ -72,18 +72,18 @@ local PROFILE_LOOK = {
 		["decoration.shadow.color"] = "rgba(00000052)",
 		["decoration.shadow.color_inactive"] = "rgba(0000002e)",
 	},
-	-- hackermode: tiled as usual, with gaps; a glowing green-to-cyan edge,
-	-- slightly see-through windows over the digital rain, a green glow
-	-- instead of a shadow, and the animations on (the windows pop in).
+	-- hackermode: tiled as usual, with gaps; a thin mint-to-blue edge on the
+	-- window in front, a faint blue glow, a little transparency over the
+	-- console, and the animations on.
 	hackermode = {
 		["general.gaps_in"] = 5,
 		["general.gaps_out"] = 10,
 		["general.border_size"] = 2,
-		["general.col.active_border"] = { colors = { "rgba(00ff9cff)", "rgba(00d9ffff)" }, angle = 45 },
-		["general.col.inactive_border"] = "rgba(0b3d2bcc)",
+		["general.col.active_border"] = { colors = { "rgba(3ef0b0ff)", "rgba(4cc2ffff)" }, angle = 45 },
+		["general.col.inactive_border"] = "rgba(1a2833ff)",
 		["decoration.rounding"] = 0,
-		["decoration.active_opacity"] = 0.94,
-		["decoration.inactive_opacity"] = 0.84,
+		["decoration.active_opacity"] = 0.96,
+		["decoration.inactive_opacity"] = 0.88,
 		["decoration.blur.enabled"] = true,
 		["decoration.blur.size"] = 6,
 		["decoration.blur.passes"] = 2,
@@ -95,7 +95,7 @@ local PROFILE_LOOK = {
 		["decoration.shadow.range"] = 16,
 		["decoration.shadow.render_power"] = 2,
 		["decoration.shadow.offset"] = { 0, 0 },
-		["decoration.shadow.color"] = "rgba(00ff9c66)",
+		["decoration.shadow.color"] = "rgba(4cc2ff38)",
 		["decoration.shadow.color_inactive"] = "rgba(00000000)",
 		["animations.enabled"] = true,
 	},
@@ -140,8 +140,13 @@ for _, bind in ipairs(U.binds or {}) do
 end
 U.binds = {}
 if @START_KEY@ then
-	-- Tapping the Windows key opens the start menu, as on Windows.
-	U.binds[#U.binds + 1] = hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(@START_CMD@), { release = true })
+	if PROFILE == "hackermode" then
+		-- the launcher: Super+E (Super alone stays the user's)
+		U.binds[#U.binds + 1] = hl.bind("SUPER + E", hl.dsp.exec_cmd(@START_CMD@))
+	else
+		-- Tapping the Windows key opens the start menu, as on Windows.
+		U.binds[#U.binds + 1] = hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(@START_CMD@), { release = true })
+	end
 end
 
 -- No gaps on any workspace. A rule for the same selector replaces the user's

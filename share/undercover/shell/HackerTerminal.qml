@@ -5,14 +5,12 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
-// hackermode's launcher, opened by the Super key or the prompt in the bar:
-// a terminal-looking box. Type part of an app's name and press Enter; the
-// app starts with an ACCESS GRANTED. A few commands answer back.
+// hackermode's launcher (Super+E, or the session in the bar): a command
+// line for the apps. Type part of a name, choose with the arrows, Enter.
 PanelWindow {
 	id: root
 	required property var bar
 	readonly property bool shown: Desk.isOpen("terminal", root.bar.screenName)
-	property string reply: ""
 	property int sel: 0
 
 	screen: root.bar.screen
@@ -30,16 +28,13 @@ PanelWindow {
 
 	readonly property var hits: {
 		const q = input.text.trim();
-		if (q === "" || q.indexOf(" ") > 0 && root.command(q, true))
-			return [];
-		return Desk.searchApps(q, 8);
+		return q === "" ? [] : Desk.searchApps(q, 9);
 	}
 	onHitsChanged: root.sel = 0
 
 	onShownChanged: {
 		if (root.shown) {
 			input.text = Desk.searchText;
-			root.reply = "";
 			input.forceActiveFocus();
 		}
 	}
@@ -59,59 +54,46 @@ PanelWindow {
 		onCleared: Desk.closeAll()
 	}
 
-	// a few commands of our own; dry: only say whether it is one
-	function command(text, dry) {
-		const t = text.trim().toLowerCase();
-		const answers = {
-			"help": "commands: hack <anything>, sudo <anything>, whoami, exit. Anything else starts an app.",
-			"whoami": "root (in our hearts)",
-			"ls": "mainframe.db  secrets.txt  definitely_not_a_virus.exe",
-			"cat secrets.txt": "the cake is a lie",
-			"exit": "",
-		};
-		if (t in answers || t.startsWith("hack ") || t.startsWith("sudo ") || t === "hack" || t === "sudo")
-			return dry ? true : (t === "exit" ? (Desk.closeAll(), true) : root.answer(t, answers));
-		return false;
-	}
-	function answer(t, answers) {
-		if (t.startsWith("sudo"))
-			root.reply = "[sudo] nice try. this incident will be reported.";
-		else if (t.startsWith("hack")) {
-			const what = text => text.slice(5).trim() || "the planet";
-			root.reply = "hacking " + what(t) + "... done. you are now in.";
-			Desk.accessGranted(what(t));
-		} else
-			root.reply = answers[t];
-		input.text = "";
-		return true;
-	}
-
 	Rectangle {
 		id: box
 		width: parent.width
 		height: column.y + column.implicitHeight + 16
-		color: "#f2010a06"
+		color: "#f205090c"
 		border.width: 1
-		border.color: Theme.hGreen
+		border.color: Theme.hFaint
 
 		// the title strip
 		Rectangle {
 			width: parent.width
-			height: 22
-			color: Theme.hGreen
+			height: 24
+			color: "#0f4cc2ff"
+			Rectangle {
+				anchors.bottom: parent.bottom
+				width: parent.width
+				height: 1
+				color: Theme.hFaint
+			}
+			Rectangle {
+				width: 2
+				height: parent.height
+				color: Theme.hCyan
+			}
 			HText {
-				x: 10
+				x: 12
 				anchors.verticalCenter: parent.verticalCenter
-				text: "root@" + Desk.hostName + ": ~ // REMOTE SHELL // ENCRYPTED"
-				color: "#000000"
+				text: "LAUNCH"
+				color: Theme.hCyan
 				font.bold: true
+				font.pixelSize: 11
+				font.letterSpacing: 1.5
 			}
 			HText {
 				anchors.right: parent.right
-				anchors.rightMargin: 10
+				anchors.rightMargin: 12
 				anchors.verticalCenter: parent.verticalCenter
-				text: "[ESC] ABORT"
-				color: "#000000"
+				text: Desk.apps.length + " applications   ·   esc"
+				color: Theme.hDim
+				font.pixelSize: 11
 			}
 		}
 
@@ -126,21 +108,20 @@ PanelWindow {
 				width: parent.width
 				spacing: 8
 				HText {
-					text: Desk.userName + "@" + Desk.hostName + ":~#"
-					color: Theme.hCyan
+					text: Desk.userName + "@" + Desk.hostName + " ❯"
+					color: Theme.hGreen
 					font.pixelSize: 15
-					font.bold: true
 				}
 				TextInput {
 					id: input
 					width: parent.width - 220
-					color: Theme.hGreen
+					color: "#e8f1f6"
 					font.family: Theme.hFont
 					font.pixelSize: 15
 					cursorVisible: true
 					cursorDelegate: Rectangle {
-						width: 9
-						color: Theme.hGreen
+						width: 8
+						color: Theme.hCyan
 						SequentialAnimation on opacity {
 							loops: Animation.Infinite
 							NumberAnimation { to: 0; duration: 0 }
@@ -154,29 +135,16 @@ PanelWindow {
 					Keys.onUpPressed: root.sel = Math.max(0, root.sel - 1)
 					Keys.onTabPressed: root.sel = (root.sel + 1) % Math.max(1, root.hits.length)
 					onAccepted: {
-						if (root.command(text, false))
-							return;
 						if (root.hits.length)
 							Desk.launch(root.hits[root.sel]);
-						else if (text.trim() !== "") {
-							root.reply = "zsh: command not found: " + text.trim() + "   (try 'help')";
-							text = "";
-						}
 					}
 				}
 			}
 
 			HText {
-				visible: root.reply !== ""
 				width: parent.width
-				text: root.reply
-				color: Theme.hAmber
-				wrapMode: Text.Wrap
-			}
-			HText {
-				visible: input.text === "" && root.reply === ""
-				width: parent.width
-				text: "type an app to breach it, or 'help'. ↑↓ choose, ⏎ execute."
+				text: input.text.trim() === "" ? "type to search applications   ↑↓ select   ⏎ launch" : (root.hits.length ? "" : "no matching application")
+				visible: text !== ""
 				color: Theme.hDim
 			}
 
@@ -188,15 +156,21 @@ PanelWindow {
 					required property int index
 					readonly property bool lit: hit.index === root.sel || hitArea.containsMouse
 					width: column.width
-					height: 24
-					color: hit.lit ? "#3300ff9c" : "transparent"
+					height: 26
+					color: hit.lit ? "#1f4cc2ff" : "transparent"
+					Rectangle {
+						visible: hit.lit
+						width: 2
+						height: parent.height
+						color: Theme.hCyan
+					}
 					Row {
 						x: 6
 						anchors.verticalCenter: parent.verticalCenter
 						spacing: 12
 						HText {
-							text: (hit.lit ? "▶ " : "  ") + "[0x" + (hit.index + 1).toString(16).padStart(2, "0").toUpperCase() + "]"
-							color: Theme.hCyan
+							text: String(hit.index + 1).padStart(2, "0")
+							color: Theme.hDim
 						}
 						Image {
 							anchors.verticalCenter: parent.verticalCenter
@@ -208,12 +182,11 @@ PanelWindow {
 							opacity: 0.9
 						}
 						HText {
-							text: hit.modelData.name.toLowerCase().replace(/\s+/g, "_")
-							font.bold: hit.lit
-							color: hit.lit ? "#ffffff" : Theme.hGreen
+							text: hit.modelData.name
+							color: hit.lit ? "#e8f1f6" : Theme.hText
 						}
 						HText {
-							text: hit.modelData.genericName ? "// " + hit.modelData.genericName : ""
+							text: hit.modelData.genericName || ""
 							color: Theme.hDim
 						}
 					}

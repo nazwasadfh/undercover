@@ -18,5 +18,5 @@ Name=macOS
 Exec=undercover --macos
 
 [Desktop Action hackermode]
-Name=Hacker mode
+Name=Hacker mode (operations console)
 Exec=undercover --hackermode

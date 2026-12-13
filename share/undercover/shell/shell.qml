@@ -144,9 +144,6 @@ ShellRoot {
 			HackerToasts {
 				bar: hackbar
 			}
-			HackerAccess {
-				bar: hackbar
-			}
 		}
 	}
 

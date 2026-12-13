@@ -6,9 +6,9 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Polkit
 
-// Password prompts (polkit) in hackermode: AUTHORIZATION REQUIRED, the
-// passphrase as asterisks, a red ACCESS DENIED when it is wrong. It is the
-// real system prompt: the password goes to polkit and nowhere else.
+// Password prompts (polkit) in hackermode: a console box that asks for the
+// password and turns red when it was wrong. The password goes to polkit
+// and nowhere else.
 Scope {
 	id: root
 	property var screens: []
@@ -46,7 +46,7 @@ Scope {
 			WlrLayershell.layer: WlrLayer.Overlay
 			WlrLayershell.namespace: "undercover-auth"
 			WlrLayershell.keyboardFocus: win.visible && win.primary ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-			color: "#99000000"
+			color: "#b3000000"
 
 			Connections {
 				target: agent.flow
@@ -69,20 +69,27 @@ Scope {
 				anchors.centerIn: parent
 				width: 520
 				height: body.implicitHeight + 50
-				color: "#f2010a06"
-				border.width: 2
-				border.color: root.denied ? Theme.hRed : Theme.hGreen
+				color: "#f705090c"
+				border.width: 1
+				border.color: root.denied ? Theme.hRed : Theme.hFaint
 
 				Rectangle {
 					width: parent.width
 					height: 24
-					color: root.denied ? Theme.hRed : Theme.hGreen
+					color: root.denied ? "#33ff5468" : "#0f4cc2ff"
+					Rectangle {
+						width: 2
+						height: parent.height
+						color: root.denied ? Theme.hRed : Theme.hCyan
+					}
 					HText {
-						x: 10
+						x: 12
 						anchors.verticalCenter: parent.verticalCenter
-						text: root.denied ? "!! ACCESS DENIED !!" : "AUTHORIZATION REQUIRED // LEVEL: ROOT"
-						color: "#000000"
+						text: root.denied ? "AUTHENTICATION FAILED" : "AUTHENTICATION REQUIRED"
+						color: root.denied ? Theme.hRed : Theme.hCyan
 						font.bold: true
+						font.pixelSize: 11
+						font.letterSpacing: 1.5
 					}
 				}
 
@@ -95,13 +102,13 @@ Scope {
 
 					HText {
 						width: parent.width
-						text: "> " + (root.flow ? root.flow.message : "")
+						text: root.flow ? root.flow.message : ""
 						wrapMode: Text.Wrap
-						color: Theme.hCyan
+						color: "#e8f1f6"
 					}
 					HText {
 						width: parent.width
-						text: "> identity: " + (root.flow && root.flow.selectedIdentity && root.flow.selectedIdentity.displayName ? root.flow.selectedIdentity.displayName : Desk.userName)
+						text: "user  " + (root.flow && root.flow.selectedIdentity && root.flow.selectedIdentity.displayName ? root.flow.selectedIdentity.displayName : Desk.userName)
 						color: Theme.hDim
 					}
 					Row {
@@ -109,17 +116,18 @@ Scope {
 						width: parent.width
 						spacing: 8
 						HText {
-							text: "> passphrase:"
+							text: "password"
+							color: Theme.hDim
 							font.pixelSize: 14
 						}
 						TextInput {
 							id: pass
 							width: parent.width - 140
 							echoMode: root.flow && root.flow.responseVisible ? TextInput.Normal : TextInput.Password
-							passwordCharacter: "*"
+							passwordCharacter: "•"
 							font.family: Theme.hFont
 							font.pixelSize: 14
-							color: Theme.hGreen
+							color: "#e8f1f6"
 							enabled: !root.busy
 							onTextChanged: if (text !== "") root.denied = false
 							onAccepted: {
@@ -134,12 +142,12 @@ Scope {
 					HText {
 						visible: root.busy || (root.flow ? root.flow.supplementaryMessage !== "" : false)
 						width: parent.width
-						text: root.busy ? "> verifying... cracking our own password, please wait" : "> " + (root.flow ? root.flow.supplementaryMessage : "")
+						text: root.busy ? "verifying…" : (root.flow ? root.flow.supplementaryMessage : "")
 						color: root.flow && root.flow.supplementaryIsError ? Theme.hRed : Theme.hAmber
 						wrapMode: Text.Wrap
 					}
 					HText {
-						text: "[⏎] AUTHENTICATE    [ESC] ABORT MISSION"
+						text: "⏎ authenticate   esc cancel"
 						color: Theme.hDim
 					}
 				}

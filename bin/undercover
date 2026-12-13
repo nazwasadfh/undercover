@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# undercover: make a Hyprland session look like Windows 10, 11, macOS or a
-# film hacker's, and back again.
+# undercover: make a Hyprland session look like Windows 10, 11, macOS or an
+# operations console, and back again.
 #
 # Nothing in the user's configuration is edited. Everything is applied to the
 # running session (hyprctl, a Quickshell desktop from /usr/share/undercover)
@@ -360,7 +360,6 @@ start_desktop() {
 		UNDERCOVER_PINNED="$UNDERCOVER_PINNED"
 		UNDERCOVER_TILES="$UNDERCOVER_TILES"
 		UNDERCOVER_WIDGETS="${UNDERCOVER_WIDGETS:-1}"
-		UNDERCOVER_RAIN="${UNDERCOVER_RAIN:-1}"
 		UNDERCOVER_FLOAT="$UNDERCOVER_FLOAT"
 		UNDERCOVER_FLOATED="$STATE/floated"
 		UNDERCOVER_ONE_DESKTOP="$UNDERCOVER_ONE_DESKTOP"
@@ -551,7 +550,11 @@ hypr_on() {
 	legacy)
 		local batch
 		batch=$(legacy_lines on | sed 's/^/keyword /' | paste -sd ';')
-		$start_key && batch+=";keyword bindr SUPER, SUPER_L, exec, $start_cmd"
+		if $start_key && [[ $PROFILE == hackermode ]]; then
+			batch+=";keyword bind SUPER, E, exec, $start_cmd"
+		elif $start_key; then
+			batch+=";keyword bindr SUPER, SUPER_L, exec, $start_cmd"
+		fi
 		hyprctl --batch "$batch" >/dev/null
 		;;
 	esac
@@ -816,8 +819,8 @@ profiles:
   --win11          Windows 11 (centred taskbar, light theme, rounded corners)
   --macos          macOS (menu bar, Dock, traffic lights, Spotlight); drawn by
                    MacShell when it is installed (UNDERCOVER_MACSHELL)
-  --hackermode     a sci-fi hacker terminal: tiled windows, digital rain,
-                   a HUD bar, glowing edges (looks busy, does nothing)
+  --hackermode     an operations console: tiled windows, live system
+                   panels, a launcher on Super+E
 
 commands:
   on               switch the disguise on (switches over from another profile)

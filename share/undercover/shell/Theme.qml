@@ -18,24 +18,25 @@ Singleton {
 	// password prompt
 	readonly property bool macshell: root.macos && Quickshell.env("UNDERCOVER_MACSHELL") === "1"
 
-	// hackermode: phosphor green on black, a cyan accent, red for alarms
-	readonly property color hGreen: "#00ff9c"
-	readonly property color hCyan: "#00d9ff"
-	readonly property color hDim: "#1f8f63"
-	readonly property color hFaint: "#0e3d2c"
-	readonly property color hRed: "#ff2d55"
-	readonly property color hAmber: "#ffb000"
-	readonly property color hPanel: "#d9020a07" // translucent, blurred by Hyprland
-	readonly property int hBarHeight: 30
+	// hackermode: an operations console. Graphite, a cool blue accent, mint
+	// for "good", amber and red for warnings; light grey text.
+	readonly property color hGreen: "#3ef0b0"
+	readonly property color hCyan: "#4cc2ff"
+	readonly property color hText: "#c8d3db"
+	readonly property color hDim: "#62798a"
+	readonly property color hFaint: "#1a2833"
+	readonly property color hRed: "#ff5468"
+	readonly property color hAmber: "#ffb547"
+	readonly property color hPanel: "#e6050a0e" // translucent, blurred by Hyprland
+	readonly property color hBox: "#cc071018" // a panel on the desktop
+	readonly property int hBarHeight: 28
 	readonly property string hFont: {
 		const have = Qt.fontFamilies();
-		for (const f of ["JetBrains Mono", "JetBrainsMono Nerd Font", "Fira Code", "Hack", "Source Code Pro", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono"])
+		for (const f of ["JetBrains Mono", "JetBrainsMono Nerd Font", "IBM Plex Mono", "Fira Code", "Source Code Pro", "Hack", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono"])
 			if (have.indexOf(f) !== -1)
 				return f;
 		return "monospace";
 	}
-	// 0: the digital rain stands still (it costs a little GPU time)
-	readonly property bool hRain: Quickshell.env("UNDERCOVER_RAIN") !== "0"
 
 	// macOS Tahoe, light mode (Liquid Glass)
 	readonly property color mAccent: "#0a84ff"

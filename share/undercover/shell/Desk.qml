@@ -304,16 +304,11 @@ Singleton {
 		return root.firstWithCategory(["Settings"], []);
 	}
 
-	// hackermode: every app is "hacked into" with a big ACCESS GRANTED
-	signal accessGranted(string what)
-
 	function launch(entry) {
 		if (!entry)
 			return;
 		entry.execute();
 		root.closeAll();
-		if (Theme.hacker)
-			root.accessGranted(entry.name);
 	}
 
 	function run(cmd) {

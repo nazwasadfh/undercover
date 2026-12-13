@@ -1,16 +1,17 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 
-// hackermode's desktop: the digital rain, scan lines, a radar that traces
-// the "target" and a system log that never stops scrolling. All of it is
-// theatre; nothing here touches the network.
+// hackermode's desktop: an operations console on a dark grid. Every number
+// is live (HackerStats): CPU and its cores, memory, the busiest processes,
+// the network with its throughput, the open connections.
 PanelWindow {
 	id: root
 	required property var modelData
+	readonly property int pad: 32
+	readonly property int gap: 16
 
 	screen: root.modelData
 	anchors {
@@ -22,7 +23,7 @@ PanelWindow {
 	exclusionMode: ExclusionMode.Ignore
 	WlrLayershell.layer: WlrLayer.Background
 	WlrLayershell.namespace: "undercover-wallpaper"
-	color: "#000000"
+	color: "#04080b"
 
 	// the user's own picture, if any, far in the back
 	Image {
@@ -31,9 +32,65 @@ PanelWindow {
 		source: Theme.wallpaper ? "file://" + Theme.wallpaper : ""
 		fillMode: Image.PreserveAspectCrop
 		asynchronous: true
-		opacity: 0.22
+		opacity: 0.18
 		sourceSize.width: root.width
 		sourceSize.height: root.height
+	}
+
+	// the grid and the vignette, drawn once
+	Canvas {
+		anchors.fill: parent
+		renderTarget: Canvas.Image
+		onPaint: {
+			const ctx = getContext("2d");
+			ctx.reset();
+			ctx.strokeStyle = "rgba(76, 194, 255, 0.045)";
+			ctx.lineWidth = 1;
+			for (let x = 0.5; x < width; x += 48) {
+				ctx.beginPath();
+				ctx.moveTo(x, 0);
+				ctx.lineTo(x, height);
+				ctx.stroke();
+			}
+			for (let y = 0.5; y < height; y += 48) {
+				ctx.beginPath();
+				ctx.moveTo(0, y);
+				ctx.lineTo(width, y);
+				ctx.stroke();
+			}
+			// small crosses where every fourth line meets
+			ctx.strokeStyle = "rgba(76, 194, 255, 0.16)";
+			for (let x = 0.5; x < width; x += 192)
+				for (let y = 0.5; y < height; y += 192) {
+					ctx.beginPath();
+					ctx.moveTo(x - 4, y);
+					ctx.lineTo(x + 5, y);
+					ctx.moveTo(x, y - 4);
+					ctx.lineTo(x, y + 5);
+					ctx.stroke();
+				}
+			const g = ctx.createRadialGradient(width / 2, height / 2, height * 0.35, width / 2, height / 2, height);
+			g.addColorStop(0, "rgba(0,0,0,0)");
+			g.addColorStop(1, "rgba(0,0,0,0.7)");
+			ctx.fillStyle = g;
+			ctx.fillRect(0, 0, width, height);
+		}
+	}
+
+	// a faint line sweeping down the screen
+	Rectangle {
+		width: parent.width
+		height: 120
+		gradient: Gradient {
+			GradientStop { position: 0.0; color: "#004cc2ff" }
+			GradientStop { position: 1.0; color: "#0d4cc2ff" }
+		}
+		NumberAnimation on y {
+			from: -120
+			to: root.height
+			duration: 14000
+			loops: Animation.Infinite
+		}
 	}
 
 	MouseArea {
@@ -41,333 +98,302 @@ PanelWindow {
 		onClicked: Desk.closeAll()
 	}
 
-	// ---------------------------------------------------------------- the rain
-	Canvas {
-		id: rain
-		anchors.fill: parent
-		opacity: 0.55
-		renderTarget: Canvas.Image
-		renderStrategy: Canvas.Cooperative
-		readonly property int cell: 18
-		readonly property string glyphs: "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789ABCDEF<>/\\|=+*"
-		property var drops: []
-		property bool first: true
-		function reset() {
-			const n = Math.ceil(width / cell);
-			const d = [];
-			for (let i = 0; i < n; i++)
-				d.push(-Math.floor(Math.random() * height / cell));
-			drops = d;
-			first = true;
-		}
-		onWidthChanged: reset()
-		onHeightChanged: reset()
-		Timer {
-			interval: 70
-			repeat: true
-			running: Theme.hRain || rain.first
-			onTriggered: rain.requestPaint()
-		}
-		onPaint: {
-			const ctx = getContext("2d");
-			if (first) {
-				ctx.fillStyle = "#000000";
-				ctx.fillRect(0, 0, width, height);
-				// a still rain: fill the screen with it once
-				if (!Theme.hRain)
-					for (let k = 0; k < 40; k++)
-						step(ctx);
-				first = false;
-			}
-			step(ctx);
-		}
-		function step(ctx) {
-			ctx.fillStyle = "rgba(0, 0, 0, 0.09)";
-			ctx.fillRect(0, 0, width, height);
-			ctx.font = (cell - 4) + "px '" + Theme.hFont + "'";
-			ctx.textBaseline = "top";
-			const d = drops;
-			for (let i = 0; i < d.length; i++) {
-				const y = d[i] * cell;
-				if (y >= 0) {
-					const ch = glyphs.charAt(Math.floor(Math.random() * glyphs.length));
-					ctx.fillStyle = Math.random() < 0.08 ? "#d8fff0" : "#00ff9c";
-					ctx.fillText(ch, i * cell, y);
-				}
-				d[i] = y > height && Math.random() > 0.97 ? -Math.floor(Math.random() * 20) : d[i] + 1;
-			}
-		}
-	}
-
-	// scan lines and a dark vignette, drawn once
-	Canvas {
-		anchors.fill: parent
-		renderTarget: Canvas.Image
-		onPaint: {
-			const ctx = getContext("2d");
-			ctx.reset();
-			ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
-			for (let y = 0; y < height; y += 3)
-				ctx.fillRect(0, y, width, 1);
-			const g = ctx.createRadialGradient(width / 2, height / 2, height * 0.3, width / 2, height / 2, height * 0.95);
-			g.addColorStop(0, "rgba(0,0,0,0)");
-			g.addColorStop(1, "rgba(0,0,0,0.75)");
-			ctx.fillStyle = g;
-			ctx.fillRect(0, 0, width, height);
-		}
-	}
-
-	// ---------------------------------------------------------------- a HUD box
-	component Hud: Item {
-		id: hud
-		property string title: ""
-		default property alias content: inner.data
-		Rectangle {
-			anchors.fill: parent
-			color: "#b3010805"
-			border.width: 1
-			border.color: Theme.hFaint
-		}
-		// the bright corners of a sci-fi frame
-		Repeater {
-			model: [[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]]
-			delegate: Item {
-				id: corner
-				required property var modelData
-				x: corner.modelData[0] * (hud.width - 1)
-				y: corner.modelData[1] * (hud.height - 1)
-				Rectangle { x: corner.modelData[2] < 0 ? -13 : 0; width: 14; height: 2; color: Theme.hGreen }
-				Rectangle { y: corner.modelData[3] < 0 ? -13 : 0; width: 2; height: 14; color: Theme.hGreen; x: corner.modelData[2] < 0 ? -1 : 0 }
-			}
-		}
-		Rectangle {
-			x: 12
-			y: -8
-			width: label.implicitWidth + 12
-			height: 16
-			color: "#000000"
-			HText {
-				id: label
-				anchors.centerIn: parent
-				text: hud.title
-				font.pixelSize: 11
-				font.bold: true
-				color: Theme.hCyan
-			}
-		}
-		Item {
-			id: inner
-			anchors.fill: parent
-			anchors.margins: 14
-		}
-	}
-
-	// ---------------------------------------------------------------- radar
-	Hud {
-		id: radarBox
-		title: "GLOBAL TRACE"
-		anchors.right: parent.right
-		anchors.bottom: parent.bottom
-		anchors.margins: 28
-		width: 300
-		height: 340
-
-		Item {
-			id: radar
-			width: 240
-			height: 240
-			anchors.horizontalCenter: parent.horizontalCenter
-			y: 6
-			Repeater {
-				model: 4
-				delegate: Rectangle {
-					required property int index
-					anchors.centerIn: parent
-					width: radar.width * (index + 1) / 4
-					height: width
-					radius: width / 2
-					color: "transparent"
-					border.width: 1
-					border.color: Theme.hFaint
-				}
-			}
-			Rectangle { anchors.centerIn: parent; width: parent.width; height: 1; color: Theme.hFaint }
-			Rectangle { anchors.centerIn: parent; width: 1; height: parent.height; color: Theme.hFaint }
-			// the sweep
-			Shape {
-				id: sweep
-				anchors.fill: parent
-				preferredRendererType: Shape.CurveRenderer
-				ShapePath {
-					strokeWidth: 0
-					strokeColor: "transparent"
-					fillGradient: ConicalGradient {
-						centerX: 120
-						centerY: 120
-						angle: 0
-						GradientStop { position: 0.0; color: "#9900ff9c" }
-						GradientStop { position: 0.18; color: "#0000ff9c" }
-						GradientStop { position: 1.0; color: "#0000ff9c" }
-					}
-					startX: 120
-					startY: 120
-					PathAngleArc { centerX: 120; centerY: 120; radiusX: 120; radiusY: 120; startAngle: 0; sweepAngle: -70; moveToStart: false }
-					PathLine { x: 120; y: 120 }
-				}
-				RotationAnimation on rotation {
-					from: 0
-					to: 360
-					duration: 3200
-					loops: Animation.Infinite
-				}
-			}
-			// blips that light up and fade
-			Repeater {
-				model: 5
-				delegate: Rectangle {
-					id: blip
-					required property int index
-					width: 6
-					height: 6
-					radius: 3
-					color: blip.index === 0 ? Theme.hRed : Theme.hGreen
-					opacity: 0
-					function move() {
-						const a = Math.random() * 2 * Math.PI, r = 20 + Math.random() * 95;
-						x = 120 + Math.cos(a) * r - 3;
-						y = 120 + Math.sin(a) * r - 3;
-					}
-					SequentialAnimation on opacity {
-						loops: Animation.Infinite
-						PauseAnimation { duration: 400 + blip.index * 530 }
-						ScriptAction { script: blip.move() }
-						NumberAnimation { to: 1; duration: 80 }
-						NumberAnimation { to: 0; duration: 1800 }
-					}
-				}
-			}
-		}
-		Column {
-			anchors.left: parent.left
-			anchors.right: parent.right
-			anchors.bottom: parent.bottom
-			spacing: 2
-			HText {
-				width: parent.width
-				text: "TARGET  127.0.0.1  (that's you)"
-				color: Theme.hGreen
-			}
-			HText {
-				id: traceLine
-				property int pct: 0
-				width: parent.width
-				text: "TRACE   " + "█".repeat(Math.round(traceLine.pct / 10)) + "░".repeat(10 - Math.round(traceLine.pct / 10)) + " " + traceLine.pct + "%"
-				color: traceLine.pct > 80 ? Theme.hRed : Theme.hAmber
-				Timer {
-					interval: 900
-					repeat: true
-					running: true
-					// it never quite gets us
-					onTriggered: traceLine.pct = traceLine.pct >= 99 ? 3 : Math.min(99, traceLine.pct + Math.floor(Math.random() * 9))
-				}
-			}
-		}
-	}
-
-	// ---------------------------------------------------------------- the log
-	Hud {
-		title: "SYSTEM LOG"
-		anchors.left: parent.left
-		anchors.bottom: parent.bottom
-		anchors.margins: 28
-		width: 520
-		height: 260
-
-		ListView {
-			id: log
-			anchors.fill: parent
-			clip: true
-			interactive: false
-			model: ListModel { id: lines }
-			delegate: HText {
-				required property string line
-				required property string kind
-				width: log.width
-				text: line
-				color: kind === "WARN" ? Theme.hAmber : (kind === "FAIL" ? Theme.hRed : (kind === "INFO" ? Theme.hCyan : Theme.hGreen))
-				font.pixelSize: 11
-			}
-			onCountChanged: positionViewAtEnd()
-		}
-		Timer {
-			readonly property var said: [
-				["OK", "Bypassed mainframe firewall (it was set to 'password')"],
-				["OK", "Downloaded 16 GB of additional RAM"],
-				["INFO", "Rerouting through 7 proxies, 3 VPNs and a toaster"],
-				["OK", "Decrypted 256-bit ROT13, twice for safety"],
-				["WARN", "Coffee level critical: 12%"],
-				["OK", "Hacked the Gibson"],
-				["INFO", "Enhance... enhance... enhance..."],
-				["OK", "Reversed the polarity of the neutron flow"],
-				["FAIL", "Could not exit vim. Retrying"],
-				["OK", "Injected SQL into the coffee machine"],
-				["INFO", "Pinging localhost for moral support: 0.03 ms"],
-				["OK", "Mainframe accepted all cookies"],
-				["WARN", "Firewall is on fire (that is what it is for)"],
-				["OK", "Compiled the Matrix with -O3"],
-				["INFO", "Uploading virus to alien mothership (Mac format)"],
-				["OK", "Disabled the cookie banner, permanently, everywhere"],
-				["WARN", "Someone opened Task Manager. Acting natural"],
-				["OK", "Two hackers, one keyboard: throughput doubled"],
-				["INFO", "Installing Gentoo... estimated: 3 weeks"],
-				["OK", "Recalibrated the sarcasm module"],
-				["FAIL", "Hacking time failed: time is a social construct"],
-				["OK", "Brute-forced the FBI van's Wi-Fi (it was 'fbivan')"],
-				["INFO", "Tracing the trace that traces our trace"],
-				["OK", "rm -rf / --no-preserve-root (simulated, relax)"],
-			]
-			property int next: 0
-			interval: 1300
-			repeat: true
-			running: true
-			triggeredOnStart: true
-			onTriggered: {
-				const s = said[next % said.length];
-				next++;
-				const hex = "0x" + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0").toUpperCase();
-				const tag = ("[" + s[0] + "]").padEnd(7, " ");
-				lines.append({ line: tag + hex + "  " + s[1], kind: s[0] });
-				if (lines.count > 40)
-					lines.remove(0);
-			}
-		}
-	}
-
-	// ---------------------------------------------------------------- the title
-	Column {
-		x: 34
-		y: Theme.hBarHeight + 30
-		spacing: 4
+	// ---------------------------------------------------------------- parts
+	// a labelled meter: NAME [████░░░░] 42%
+	component Meter: Item {
+		id: meter
+		property string label: ""
+		property real value: 0
+		property string detail: Math.round(meter.value * 100) + "%"
+		property int labelWidth: 46
+		width: parent ? parent.width : 200
+		height: 16
+		readonly property color tone: meter.value > 0.9 ? Theme.hRed : (meter.value > 0.7 ? Theme.hAmber : Theme.hGreen)
 		HText {
-			id: big
-			text: "MAINFRAME // ACCESS LEVEL 9"
-			font.pixelSize: 34
-			font.bold: true
-			color: Theme.hGreen
-			opacity: 0.85
-			// a glitch now and then
-			SequentialAnimation on x {
-				loops: Animation.Infinite
-				PauseAnimation { duration: 4200 }
-				NumberAnimation { to: 6; duration: 40 }
-				NumberAnimation { to: -4; duration: 40 }
-				NumberAnimation { to: 0; duration: 40 }
-			}
-		}
-		HText {
-			text: "operator: " + Desk.userName + "@" + Desk.hostName + "   clearance: COSMIC TOP SECRET (probably)"
-			font.pixelSize: 13
+			width: meter.labelWidth
+			height: parent.height
+			text: meter.label
 			color: Theme.hDim
+			font.pixelSize: 11
+		}
+		Rectangle {
+			x: meter.labelWidth
+			anchors.verticalCenter: parent.verticalCenter
+			width: parent.width - meter.labelWidth - 74
+			height: 6
+			color: Theme.hFaint
+			Rectangle {
+				width: parent.width * Math.max(0, Math.min(1, meter.value))
+				height: parent.height
+				color: meter.tone
+				Behavior on width {
+					NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
+				}
+			}
+		}
+		HText {
+			anchors.right: parent.right
+			width: 66
+			height: parent.height
+			horizontalAlignment: Text.AlignRight
+			text: meter.detail
+			font.pixelSize: 11
+		}
+	}
+
+	// ---------------------------------------------------------------- header
+	Column {
+		id: header
+		x: root.pad
+		y: Theme.hBarHeight + 24
+		spacing: 2
+		HText {
+			text: Desk.hostName.toUpperCase()
+			font.pixelSize: 30
+			font.bold: true
+			font.letterSpacing: 4
+			color: "#e8f1f6"
+		}
+		HText {
+			text: Desk.userName + "@" + Desk.hostName + "   ·   linux " + HackerStats.kernel + "   ·   up " + HackerStats.fmtUptime(HackerStats.uptime) + "   ·   load " + HackerStats.load
+			color: Theme.hDim
+		}
+	}
+	Column {
+		anchors.right: parent.right
+		anchors.rightMargin: root.pad
+		y: header.y
+		spacing: 2
+		HText {
+			anchors.right: parent.right
+			text: Qt.formatDateTime(Desk.clock.date, "HH:mm:ss")
+			font.pixelSize: 30
+			font.bold: true
+			color: "#e8f1f6"
+		}
+		HText {
+			anchors.right: parent.right
+			text: Qt.locale("en_GB").toString(Desk.clock.date, "ddd d MMM yyyy").toUpperCase() + "   ·   " + Qt.formatDateTime(Desk.clock.date, "t")
+			color: Theme.hDim
+		}
+	}
+
+	// ---------------------------------------------------------------- left
+	Column {
+		id: leftCol
+		x: root.pad
+		y: header.y + header.height + 26
+		width: 470
+		spacing: root.gap
+
+		HPanel {
+			id: cpuPanel
+			title: "CPU"
+			note: HackerStats.cpuModel
+			width: parent.width
+			height: 32 + 12 + 26 + Math.ceil(HackerStats.cores.length / 2) * 18
+			Column {
+				anchors.fill: parent
+				spacing: 8
+				Meter {
+					label: "ALL"
+					value: HackerStats.cpu
+				}
+				Grid {
+					width: parent.width
+					columns: 2
+					columnSpacing: 20
+					rowSpacing: 2
+					Repeater {
+						model: HackerStats.cores
+						delegate: Meter {
+							required property real modelData
+							required property int index
+							width: (parent.width - 20) / 2
+							label: "C" + String(index).padStart(2, "0")
+							labelWidth: 36
+							value: modelData
+						}
+					}
+				}
+			}
+		}
+
+		HPanel {
+			title: "MEMORY"
+			note: HackerStats.memUsedGiB.toFixed(1) + " / " + HackerStats.memTotalGiB.toFixed(1) + " GiB"
+			width: parent.width
+			height: 32 + 12 + 40
+			Column {
+				anchors.fill: parent
+				spacing: 6
+				Meter {
+					label: "RAM"
+					value: HackerStats.mem
+				}
+				Meter {
+					label: "SWAP"
+					value: HackerStats.swap
+				}
+			}
+		}
+
+		HPanel {
+			title: "PROCESSES"
+			note: "by cpu"
+			width: parent.width
+			height: Math.max(120, root.height - leftCol.y - y - root.pad)
+			Column {
+				anchors.fill: parent
+				spacing: 3
+				Row {
+					HText { width: 80; text: "PID"; color: Theme.hDim; font.pixelSize: 11 }
+					HText { width: 230; text: "NAME"; color: Theme.hDim; font.pixelSize: 11 }
+					HText { width: 66; text: "CPU%"; color: Theme.hDim; font.pixelSize: 11; horizontalAlignment: Text.AlignRight }
+					HText { width: 66; text: "MEM%"; color: Theme.hDim; font.pixelSize: 11; horizontalAlignment: Text.AlignRight }
+				}
+				Repeater {
+					model: HackerStats.processes
+					delegate: Row {
+						id: proc
+						required property var modelData
+						required property int index
+						visible: (proc.index + 2) * 18 < parent.height
+						HText { width: 80; text: proc.modelData.pid; color: Theme.hDim }
+						HText { width: 230; text: proc.modelData.name }
+						HText {
+							width: 66
+							horizontalAlignment: Text.AlignRight
+							text: proc.modelData.cpu.toFixed(1)
+							color: proc.modelData.cpu > 50 ? Theme.hAmber : Theme.hGreen
+						}
+						HText { width: 66; horizontalAlignment: Text.AlignRight; text: proc.modelData.mem.toFixed(1) }
+					}
+				}
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- right
+	Column {
+		id: rightCol
+		anchors.right: parent.right
+		anchors.rightMargin: root.pad
+		y: leftCol.y
+		width: 560
+		spacing: root.gap
+
+		HPanel {
+			title: "NETWORK"
+			note: "↓ " + HackerStats.fmtRate(HackerStats.rx) + "   ↑ " + HackerStats.fmtRate(HackerStats.tx)
+			width: parent.width
+			height: 32 + 12 + HackerStats.addresses.length * 18 + 10 + 130
+			Column {
+				anchors.fill: parent
+				spacing: 10
+				Column {
+					width: parent.width
+					spacing: 2
+					Repeater {
+						model: HackerStats.addresses
+						delegate: Row {
+							id: ifc
+							required property var modelData
+							HText { width: 150; text: ifc.modelData.dev }
+							HText {
+								width: 70
+								text: ifc.modelData.state
+								color: ifc.modelData.state === "UP" ? Theme.hGreen : Theme.hDim
+							}
+							HText { text: ifc.modelData.addr; color: Theme.hCyan }
+						}
+					}
+				}
+				// throughput over the last minute and a half
+				Canvas {
+					id: graph
+					width: parent.width
+					height: 120
+					renderTarget: Canvas.Image
+					property var rxs: HackerStats.rxHistory
+					onRxsChanged: requestPaint()
+					onPaint: {
+						const ctx = getContext("2d");
+						ctx.reset();
+						ctx.strokeStyle = "rgba(76, 194, 255, 0.12)";
+						for (let i = 1; i < 4; i++) {
+							ctx.beginPath();
+							ctx.moveTo(0, Math.round(height * i / 4) + 0.5);
+							ctx.lineTo(width, Math.round(height * i / 4) + 0.5);
+							ctx.stroke();
+						}
+						const rx = HackerStats.rxHistory, tx = HackerStats.txHistory, n = HackerStats.historyLength;
+						const top = Math.max(65536, ...rx, ...tx) * 1.15;
+						function line(data, color, fill) {
+							if (data.length < 2)
+								return;
+							const step = width / (n - 1), x0 = width - (data.length - 1) * step;
+							ctx.beginPath();
+							ctx.moveTo(x0, height);
+							for (let i = 0; i < data.length; i++)
+								ctx.lineTo(x0 + i * step, height - data[i] / top * height);
+							ctx.lineTo(width, height);
+							ctx.closePath();
+							ctx.fillStyle = fill;
+							ctx.fill();
+							ctx.beginPath();
+							for (let i = 0; i < data.length; i++)
+								(i ? ctx.lineTo : ctx.moveTo).call(ctx, x0 + i * step, height - data[i] / top * height);
+							ctx.strokeStyle = color;
+							ctx.lineWidth = 1.5;
+							ctx.stroke();
+						}
+						line(rx, "#4cc2ff", "rgba(76, 194, 255, 0.12)");
+						line(tx, "#3ef0b0", "rgba(62, 240, 176, 0.10)");
+					}
+					HText {
+						anchors.right: parent.right
+						y: 2
+						text: "▬ rx   "
+						color: Theme.hCyan
+						font.pixelSize: 10
+						HText {
+							anchors.left: parent.right
+							text: "▬ tx"
+							color: Theme.hGreen
+							font.pixelSize: 10
+						}
+					}
+				}
+			}
+		}
+
+		HPanel {
+			title: "CONNECTIONS"
+			note: HackerStats.connectionCount + " established"
+			width: parent.width
+			height: Math.max(120, root.height - rightCol.y - y - root.pad)
+			Column {
+				anchors.fill: parent
+				spacing: 3
+				Row {
+					HText { width: 60; text: "PROTO"; color: Theme.hDim; font.pixelSize: 11 }
+					HText { width: 230; text: "LOCAL"; color: Theme.hDim; font.pixelSize: 11 }
+					HText { width: 230; text: "PEER"; color: Theme.hDim; font.pixelSize: 11 }
+				}
+				Repeater {
+					model: HackerStats.connections
+					delegate: Row {
+						id: conn
+						required property var modelData
+						required property int index
+						visible: (conn.index + 2) * 18 < parent.height
+						HText { width: 60; text: conn.modelData.proto; color: Theme.hDim }
+						HText { width: 230; text: conn.modelData.local }
+						HText { width: 230; text: conn.modelData.peer; color: Theme.hCyan }
+					}
+				}
+			}
 		}
 	}
 }

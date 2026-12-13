@@ -1,8 +1,8 @@
 import QtQuick
 
-// Text in hackermode: monospace phosphor green.
+// Text in hackermode: monospace, light grey.
 Text {
-	color: Theme.hGreen
+	color: Theme.hText
 	font.family: Theme.hFont
 	font.pixelSize: 12
 	elide: Text.ElideRight

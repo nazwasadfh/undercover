@@ -6,8 +6,8 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 
-// Notifications in hackermode: INCOMING TRANSMISSION boxes at the top right,
-// the text typed out letter by letter.
+// Notifications in hackermode: console boxes at the top right, the app and
+// the time in the header, red for critical ones.
 PanelWindow {
 	id: root
 	required property var bar
@@ -40,48 +40,57 @@ PanelWindow {
 				required property var modelData
 				readonly property bool critical: toast.modelData.urgency === NotificationUrgency.Critical
 				readonly property string body: (toast.modelData.body || "").replace(/<[^>]*>/g, "")
-				property int typed: 0
 				width: stack.width
 				height: content.implicitHeight + 20
-				color: "#f2010a06"
+				color: "#f205090c"
 				border.width: 1
-				border.color: toast.critical ? Theme.hRed : Theme.hGreen
+				border.color: Theme.hFaint
+				Rectangle {
+					width: 2
+					height: parent.height
+					color: toast.critical ? Theme.hRed : Theme.hCyan
+				}
 				NumberAnimation on x {
 					from: 400
 					to: 0
 					duration: 220
 					easing.type: Easing.OutCubic
 				}
-				Timer {
-					interval: 14
-					repeat: true
-					running: toast.typed < toast.body.length
-					onTriggered: toast.typed += 2
-				}
 				Column {
 					id: content
-					x: 10
+					x: 14
 					y: 10
-					width: parent.width - 20
+					width: parent.width - 26
 					spacing: 3
-					HText {
+					Item {
 						width: parent.width
-						text: (toast.critical ? "⚠ PRIORITY TRANSMISSION" : "▶ INCOMING TRANSMISSION") + " :: " + (toast.modelData.appName || "UNKNOWN").toUpperCase()
-						color: toast.critical ? Theme.hRed : Theme.hCyan
-						font.pixelSize: 11
-						font.bold: true
+						height: 14
+						HText {
+							text: (toast.critical ? "CRITICAL  ·  " : "") + (toast.modelData.appName || "notification").toUpperCase()
+							color: toast.critical ? Theme.hRed : Theme.hCyan
+							font.pixelSize: 11
+							font.bold: true
+							font.letterSpacing: 1
+						}
+						HText {
+							anchors.right: parent.right
+							text: Qt.formatDateTime(new Date(), "HH:mm:ss")
+							color: Theme.hDim
+							font.pixelSize: 11
+						}
 					}
 					HText {
 						width: parent.width
 						text: toast.modelData.summary || ""
-						color: "#ffffff"
+						color: "#e8f1f6"
 						font.pixelSize: 13
 						font.bold: true
 					}
 					HText {
 						width: parent.width
 						visible: toast.body !== ""
-						text: toast.body.slice(0, toast.typed) + (toast.typed < toast.body.length ? "█" : "")
+						text: toast.body
+						color: Theme.hText
 						wrapMode: Text.Wrap
 						maximumLineCount: 4
 						elide: Text.ElideNone
@@ -96,14 +105,14 @@ PanelWindow {
 								required property var modelData
 								width: actText.implicitWidth + 14
 								height: 20
-								color: actArea.containsMouse ? Theme.hGreen : "transparent"
+								color: actArea.containsMouse ? "#264cc2ff" : "transparent"
 								border.width: 1
-								border.color: Theme.hGreen
+								border.color: actArea.containsMouse ? Theme.hCyan : Theme.hFaint
 								HText {
 									id: actText
 									anchors.centerIn: parent
-									text: "[" + act.modelData.text.toUpperCase() + "]"
-									color: actArea.containsMouse ? "#000000" : Theme.hGreen
+									text: act.modelData.text
+									color: actArea.containsMouse ? "#e8f1f6" : Theme.hText
 									font.pixelSize: 11
 								}
 								MouseArea {
