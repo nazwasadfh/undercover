@@ -200,6 +200,13 @@ Singleton {
 		else if (toplevel.activated)
 			root.minimize(toplevel);
 		else
+			root.focusWindow(toplevel);
+	}
+
+	// Windows has one desktop: the window comes here, the workspace stays.
+	function focusWindow(toplevel) {
+		const h = root.hyprOf(toplevel);
+		if (!h || !Arranger.bringHere(root.addressOf(h)))
 			toplevel.activate();
 	}
 
@@ -368,6 +375,9 @@ Singleton {
 		}
 		function previewToast(): void {
 			root.toasts = root.toasts.concat([{ appName: "Microsoft Edge", appIcon: "", desktopEntry: "", image: "", summary: "Downloads", body: "setup.exe finished downloading.", actions: [{ identifier: "open", text: "Open file", invoke: () => {} }, { identifier: "folder", text: "Open folder", invoke: () => {} }], urgency: 1, expireTimeout: 0, dismiss: () => {} }]);
+		}
+		function bring(address: string): void {
+			Arranger.bringHere(address);
 		}
 		function startState(expanded: bool, menu: string, letters: bool): void {
 			root.startExpanded = expanded;

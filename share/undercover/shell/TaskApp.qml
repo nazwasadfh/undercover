@@ -139,7 +139,7 @@ HoverButton {
 								if (Desk.isMinimized(card.modelData))
 									Desk.restore(card.modelData);
 								else
-									card.modelData.activate();
+									Desk.focusWindow(card.modelData);
 							}
 						}
 						Row {

@@ -33,6 +33,12 @@
 # Windows; `undercover off` tiles them again. 0: keep Hyprland's tiling.
 #UNDERCOVER_FLOAT=1
 
+# 1: one desktop, as on Windows: all windows come to the workspace that was
+# open, a taskbar click brings the window instead of switching workspaces,
+# and other workspaces cannot be opened. `undercover off` sends every window
+# back to its workspace. 0: workspaces work as usual.
+#UNDERCOVER_ONE_DESKTOP=1
+
 # Apps pinned to the taskbar and tiles in the start menu: desktop file ids
 # (firefox.desktop) or categories (WebBrowser), separated by spaces.
 #UNDERCOVER_PINNED="org.kde.dolphin firefox"

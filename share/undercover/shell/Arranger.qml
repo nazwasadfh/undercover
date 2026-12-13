@@ -6,24 +6,51 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// Windows on Windows float: they overlap, each with its own size and place.
-// Tiled windows are made floating and spread over the screen the way a person
-// would leave them, never on a fixed grid. Windows that are already floating
+// Windows has one desktop, and its windows float.
+//
+// One desktop: every window comes to the workspace that was open when
+// undercover started ("home"). Windows from other workspaces are gathered
+// there, new windows sent elsewhere by rules are brought there, a taskbar
+// click brings the window instead of switching workspaces, and anything that
+// switches to another workspace (an app asking for focus, a key bind) has its
+// windows pulled home. Where each window came from goes to $UNDERCOVER_GATHERED,
+// so `undercover off` can send it back.
+//
+// Floating: tiled windows are made floating and spread over the screen the way
+// a person would leave them, never on a fixed grid. Windows that already float
 // (dialogs, picture-in-picture, the user's own float rules) are left alone.
-// The addresses go to $UNDERCOVER_FLOATED, so `undercover off` can tile them again.
+// Their addresses go to $UNDERCOVER_FLOATED, so `undercover off` can tile them.
 Singleton {
 	id: root
 
-	readonly property bool enabled: (Quickshell.env("UNDERCOVER_FLOAT") || "1") === "1"
-	readonly property string stateFile: Quickshell.env("UNDERCOVER_FLOATED") || ""
+	readonly property bool floatEnabled: (Quickshell.env("UNDERCOVER_FLOAT") || "1") === "1"
+	readonly property bool oneDesktop: (Quickshell.env("UNDERCOVER_ONE_DESKTOP") || "1") === "1"
+	readonly property string floatedFile: Quickshell.env("UNDERCOVER_FLOATED") || ""
+	readonly property string gatheredFile: Quickshell.env("UNDERCOVER_GATHERED") || ""
+	readonly property string minimizedWorkspace: "special:uc_min"
 
 	property bool initial: true
-	property var pending: ({}) // addresses of windows opened since the last pass
+	property var homes: ({}) // monitor name -> home workspace name
+	property var pending: ({}) // windows opened since the last pass
+	property var pulls: ({}) // windows to bring here and focus (taskbar clicks)
+	property bool checkWorkspace: false
 	property bool again: false
 
 	function start() {
-		if (root.enabled)
+		if (root.floatEnabled || root.oneDesktop)
 			startDelay.start();
+	}
+
+	// Taskbar, Task View, jump list: bring a window here and focus it.
+	// Returns false when the one-desktop mode is off (the caller activates it).
+	function bringHere(address) {
+		if (!root.oneDesktop || !address)
+			return false;
+		const p = Object.assign({}, root.pulls);
+		p[address] = true;
+		root.pulls = p;
+		root.refresh();
+		return true;
 	}
 
 	// Deterministic 0..1 noise from a window address: varied, but stable.
@@ -84,6 +111,26 @@ Singleton {
 		return typeof ws.id !== "number" || ws.id > 0;
 	}
 
+	function wsArg(name) {
+		return /^-?[0-9]+$/.test(name) ? name : `"${name}"`;
+	}
+
+	function moveSilent(addr, ws) {
+		return Hyprland.usingLua ? `hl.dsp.window.move({ workspace = ${root.wsArg(ws)}, follow = false, window = "address:${addr}" })` : `movetoworkspacesilent ${ws},address:${addr}`;
+	}
+
+	function focusWorkspace(ws) {
+		return Hyprland.usingLua ? `hl.dsp.focus({ workspace = ${root.wsArg(ws)} })` : `workspace ${ws}`;
+	}
+
+	function focusWindow(addr) {
+		return Hyprland.usingLua ? `hl.dsp.focus({ window = "address:${addr}" })` : `focuswindow address:${addr}`;
+	}
+
+	function raiseActive() {
+		return Hyprland.usingLua ? "hl.dsp.window.bring_to_top()" : "bringactivetotop";
+	}
+
 	function arrange(text) {
 		const parts = text.split("\n\x1e\n");
 		let clients, monitors;
@@ -93,45 +140,107 @@ Singleton {
 		} catch (e) {
 			return;
 		}
-		const fresh = !root.initial;
-		const groups = {};
-		for (const c of clients) {
-			if (c.floating || c.fullscreen || !c.mapped || c.hidden || !root.normalWorkspace(c.workspace))
-				continue;
-			if (fresh && !root.pending[c.address])
-				continue;
-			(groups[c.workspace.name] = groups[c.workspace.name] || []).push(c);
+		if (!monitors.length)
+			return;
+
+		if (root.initial) {
+			const h = {};
+			for (const m of monitors)
+				h[m.name] = m.activeWorkspace.name;
+			root.homes = h;
 		}
-		root.pending = {};
-		root.initial = false;
+		const focused = monitors.find(m => m.focused) || monitors[0];
+		const home = root.homes[focused.name] || focused.activeWorkspace.name;
+		const visible = {};
+		for (const m of monitors) {
+			visible[m.activeWorkspace.name] = true;
+			if (m.specialWorkspace && m.specialWorkspace.name)
+				visible[m.specialWorkspace.name] = true;
+		}
 
 		const out = [];
-		for (const id in groups) {
-			// keep the spatial order the tiles had
-			const list = groups[id].sort((a, b) => (a.at[0] - b.at[0]) || (a.at[1] - b.at[1]));
-			for (let i = 0; i < list.length; i++) {
-				const c = list[i];
-				const m = monitors.find(m => m.id === c.monitor) || monitors[0];
-				if (!m)
-					continue;
-				const s = m.scale || 1;
-				const rs = m.reserved || [0, 0, 0, 0];
-				const area = {
-					x: m.x + rs[0],
-					y: m.y + rs[1],
-					w: m.width / s - rs[0] - rs[2],
-					h: m.height / s - rs[1] - rs[3]
-				};
-				const p = root.place(c.address, fresh ? 0 : i, fresh ? 1 : list.length, area, fresh);
-				out.push("@" + c.address);
-				for (const cmd of root.commands(c.address, p))
-					out.push(cmd);
+		const pending = root.pending;
+		const pulls = root.pulls;
+		const initial = root.initial;
+		const checkWs = root.checkWorkspace;
+		root.pending = {};
+		root.pulls = {};
+		root.initial = false;
+		root.checkWorkspace = false;
+
+		const bring = c => {
+			out.push(`@@${c.address} ${c.workspace.name}`);
+			out.push(root.moveSilent(c.address, home));
+			c.workspace = { name: home, type: "normal" };
+			pending[c.address] = true;
+		};
+
+		let focusLast = "";
+		if (root.oneDesktop) {
+			// switched to another workspace: take its windows home, go back
+			const cur = focused.activeWorkspace.name;
+			if (checkWs && cur !== home && root.normalWorkspace(focused.activeWorkspace)) {
+				const active = clients.find(c => c.focusHistoryID === 0);
+				for (const c of clients)
+					if (c.workspace && c.workspace.name === cur)
+						bring(c);
+				out.push(root.focusWorkspace(home));
+				if (active && active.workspace.name === home)
+					focusLast = active.address;
 			}
+			for (const c of clients) {
+				if (!c.workspace || c.workspace.name === root.minimizedWorkspace || visible[c.workspace.name])
+					continue;
+				const special = !root.normalWorkspace(c.workspace);
+				// at the start: every ordinary workspace (special ones are like
+				// hidden scratchpads, they come with a click); later: new windows
+				// sent away by rules, and windows clicked on the taskbar
+				if ((initial && !special) || pending[c.address] || pulls[c.address])
+					bring(c);
+			}
+		}
+		for (const a in pulls)
+			focusLast = a;
+
+		if (root.floatEnabled) {
+			const groups = {};
+			for (const c of clients) {
+				if (c.floating || c.fullscreen || !c.mapped || c.hidden || !root.normalWorkspace(c.workspace))
+					continue;
+				if (!initial && !pending[c.address])
+					continue;
+				(groups[c.workspace.name] = groups[c.workspace.name] || []).push(c);
+			}
+			for (const name in groups) {
+				// keep the spatial order the tiles had
+				const list = groups[name].sort((a, b) => (a.at[0] - b.at[0]) || (a.at[1] - b.at[1]));
+				for (let i = 0; i < list.length; i++) {
+					const c = list[i];
+					const m = monitors.find(m => m.id === c.monitor) || focused;
+					const s = m.scale || 1;
+					const rs = m.reserved || [0, 0, 0, 0];
+					const area = {
+						x: m.x + rs[0],
+						y: m.y + rs[1],
+						w: m.width / s - rs[0] - rs[2],
+						h: m.height / s - rs[1] - rs[3]
+					};
+					const p = root.place(c.address, initial ? i : 0, initial ? list.length : 1, area, !initial);
+					out.push("@" + c.address);
+					for (const cmd of root.commands(c.address, p))
+						out.push(cmd);
+				}
+			}
+		}
+		if (focusLast) {
+			out.push(root.focusWindow(focusLast));
+			out.push(root.raiseActive());
 		}
 		if (!out.length)
 			return;
-		// one process, in order: float, then size, then place
-		Quickshell.execDetached(["sh", "-c", 'f=$1; shift; for c in "$@"; do case $c in @*) [ -n "$f" ] && printf "%s\\n" "${c#@}" >>"$f" ;; *) hyprctl dispatch "$c" >/dev/null ;; esac; done', "sh", root.stateFile].concat(out));
+		// one process, in order. "@@addr ws": where a window came from,
+		// "@addr": a window made floating, anything else: a dispatcher
+		Quickshell.execDetached(["sh", "-c", 'g=$1 f=$2; shift 2; for c in "$@"; do case $c in @@*) [ -n "$g" ] && printf "%s\\n" "${c#@@}" >>"$g" ;; @*) [ -n "$f" ] && printf "%s\\n" "${c#@}" >>"$f" ;; *) hyprctl dispatch "$c" >/dev/null ;; esac; done', "sh", root.gatheredFile, root.floatedFile].concat(out));
 	}
 
 	function refresh() {
@@ -149,7 +258,7 @@ Singleton {
 
 	Timer {
 		id: openDelay
-		interval: 180 // the window has to be mapped and tiled first
+		interval: 180 // the window has to be mapped and placed by Hyprland first
 		onTriggered: root.refresh()
 	}
 
@@ -169,15 +278,18 @@ Singleton {
 
 	Connections {
 		target: Hyprland
-		enabled: root.enabled
 		function onRawEvent(event) {
-			if (event.name !== "openwindow")
+			if (root.initial)
 				return;
-			const addr = "0x" + event.data.split(",")[0];
-			const p = Object.assign({}, root.pending);
-			p[addr] = true;
-			root.pending = p;
-			openDelay.restart();
+			if (event.name === "openwindow") {
+				const p = Object.assign({}, root.pending);
+				p["0x" + event.data.split(",")[0]] = true;
+				root.pending = p;
+				openDelay.restart();
+			} else if (event.name === "workspacev2" && root.oneDesktop) {
+				root.checkWorkspace = true;
+				root.refresh();
+			}
 		}
 	}
 }

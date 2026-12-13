@@ -34,6 +34,7 @@ CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/undercover/undercover.conf
 : "${UNDERCOVER_START_KEY:=1}"
 : "${UNDERCOVER_TITLEBARS:=1}"
 : "${UNDERCOVER_FLOAT:=1}"
+: "${UNDERCOVER_ONE_DESKTOP:=1}"
 : "${UNDERCOVER_HYPRBARS:=}"
 : "${UNDERCOVER_PINNED:=}"
 : "${UNDERCOVER_TILES:=}"
@@ -304,6 +305,8 @@ start_desktop() {
 		UNDERCOVER_TILES="$UNDERCOVER_TILES"
 		UNDERCOVER_FLOAT="$UNDERCOVER_FLOAT"
 		UNDERCOVER_FLOATED="$STATE/floated"
+		UNDERCOVER_ONE_DESKTOP="$UNDERCOVER_ONE_DESKTOP"
+		UNDERCOVER_GATHERED="$STATE/gathered"
 	)
 	# apps started from the start menu inherit a Windows-like GTK theme
 	[[ -n $gtk ]] && env+=(GTK_THEME="$gtk")
@@ -377,6 +380,26 @@ restore_minimized() {
 		done
 }
 
+# Windows the desktop brought to its single workspace go back where they were.
+ungather_windows() {
+	local addr ws
+	[[ -f $STATE/gathered ]] || return 0
+	local -A alive=()
+	while read -r addr; do alive[$addr]=1; done < <(hyprctl clients -j 2>/dev/null | jq -r '.[].address')
+	# the first line of a window is where it was before undercover touched it
+	awk '!seen[$1]++' "$STATE/gathered" | while read -r addr ws; do
+		[[ -n $addr && -n $ws && -n ${alive[$addr]:-} ]] || continue
+		if [[ $ws =~ ^-?[0-9]+$ ]]; then
+			dispatch "hl.dsp.window.move({ workspace = $ws, follow = false, window = \"address:$addr\" })" \
+				"movetoworkspacesilent $ws,address:$addr"
+		else
+			dispatch "hl.dsp.window.move({ workspace = $(lua_str "$ws"), follow = false, window = \"address:$addr\" })" \
+				"movetoworkspacesilent $ws,address:$addr"
+		fi
+	done
+	rm -f "$STATE/gathered"
+}
+
 # Windows the desktop made floating go back to tiles.
 retile_windows() {
 	local addr
@@ -386,7 +409,7 @@ retile_windows() {
 			dispatch "hl.dsp.window.float({ action = \"disable\", window = \"address:$addr\" })" \
 				"settiled address:$addr"
 		done
-	rm -f "$STATE/floated"
+	rm -f "$STATE/floated" "$STATE/gathered"
 }
 
 # Title bars with minimize / maximize / close, drawn by the hyprbars plugin.
@@ -487,6 +510,7 @@ cmd_off() {
 	is_active || [[ -d $STATE/hidden ]] || { say "already off"; return 0; }
 	stop_desktop
 	restore_minimized
+	ungather_windows
 	retile_windows
 	titlebars_off
 	hypr_off

@@ -32,6 +32,7 @@ uruchamiana jako `qs -p`, więc nie dotyka Twoich configów Quickshella.
 | Task View | podglądy wszystkich okien na żywo |
 | Hasło administratora | okno „Kontrola konta użytkownika” jako agent polkit |
 | Układ okien | okna pływają i nachodzą na siebie, każde ma własny rozmiar i miejsce, jak zostawiłby je człowiek (bez stałej siatki ani równych odstępów); nowe okna też. Okna, które już pływały (dialogi, Twoje reguły), zostają nietknięte. `undercover off` z powrotem je kafelkuje |
+| Jeden pulpit | Windows nie ma obszarów roboczych, więc wszystkie okna przychodzą na obszar otwarty w chwili włączenia. Kliknięcie na pasku zadań przenosi okno do Ciebie zamiast przełączać obszar; nowe okna wysłane regułami gdzie indziej też trafiają tutaj; przełączenie obszaru (skrótem albo przez aplikację proszącą o fokus) zabiera jego okna na ten pulpit. Okna z obszarów specjalnych (scratchpady) przychodzą po kliknięciu. `undercover off` odsyła każde okno tam, skąd przyszło |
 | Okna | biały pasek tytułu z ─ □ ✕ (wtyczka hyprbars, jeśli jest zainstalowana), brak przerw, kwadratowe rogi, ramka 1 px #0078D7, cień, bez rozmycia i animacji; efekty wtyczek borders-plus-plus i dynamic-cursors są wyłączane na ten czas |
 | Kursor | dołączony motyw `undercover-cursors` w stylu Windows (albo zainstalowany motyw typu `Windows-10`/`We10X`) |
 | Tapeta | własna grafika w stylu tapety Windows 10, ikona Kosza na pulpicie |

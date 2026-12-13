@@ -131,7 +131,7 @@ PanelWindow {
 						if (Desk.isMinimized(cell.modelData))
 							Desk.restore(cell.modelData);
 						else
-							cell.modelData.activate();
+							Desk.focusWindow(cell.modelData);
 					}
 				}
 				HoverButton {
