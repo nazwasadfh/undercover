@@ -67,9 +67,9 @@ PanelWindow {
 			anchors.verticalCenter: parent.verticalCenter
 			width: session.implicitWidth + 18
 			height: 20
-			color: sessionArea.containsMouse || Desk.isOpen("terminal", bar.screenName) ? "#264cc2ff" : "transparent"
+			color: sessionArea.containsMouse || Desk.isOpen("terminal", bar.screenName) ? Theme.hAccentSoft : "transparent"
 			border.width: 1
-			border.color: Desk.isOpen("terminal", bar.screenName) ? Theme.hCyan : Theme.hFaint
+			border.color: Desk.isOpen("terminal", bar.screenName) ? Theme.hAccent : Theme.hFaint
 			Row {
 				id: session
 				anchors.centerIn: parent
@@ -78,7 +78,7 @@ PanelWindow {
 					anchors.verticalCenter: parent.verticalCenter
 					width: 6
 					height: 6
-					color: Theme.hGreen
+					color: Theme.hAccent
 				}
 				HText {
 					text: Desk.userName + "@" + Desk.hostName
@@ -107,7 +107,7 @@ PanelWindow {
 					HText {
 						anchors.centerIn: parent
 						text: String(ws.modelData.id).padStart(2, "0")
-						color: ws.active ? "#e8f1f6" : (wsArea.containsMouse ? Theme.hText : Theme.hDim)
+						color: ws.active ? Theme.hBright : (wsArea.containsMouse ? Theme.hText : Theme.hDim)
 						font.bold: ws.active
 					}
 					Rectangle {
@@ -115,7 +115,7 @@ PanelWindow {
 						anchors.horizontalCenter: parent.horizontalCenter
 						width: ws.active ? 18 : 0
 						height: 2
-						color: Theme.hCyan
+						color: Theme.hAccent
 						Behavior on width {
 							NumberAnimation { duration: 150 }
 						}
@@ -187,7 +187,6 @@ PanelWindow {
 		Stat {
 			label: "NET"
 			value: "↓" + HackerStats.fmtRate(HackerStats.rx).padStart(9, " ") + "  ↑" + HackerStats.fmtRate(HackerStats.tx).padStart(9, " ")
-			tone: Theme.hCyan
 		}
 		Stat {
 			readonly property var battery: UPower.displayDevice
@@ -201,7 +200,7 @@ PanelWindow {
 			anchors.verticalCenter: parent.verticalCenter
 			text: Qt.formatDateTime(Desk.clock.date, "HH:mm:ss")
 			font.bold: true
-			color: "#e8f1f6"
+			color: Theme.hBright
 		}
 	}
 }

@@ -65,8 +65,9 @@ wallpaper picker changes it through `undercover wallpaper FILE`.
 ### hackermode
 
 `--hackermode` turns the desktop into an operations console. The windows
-stay tiled on your workspaces, with gaps, no title bars, a thin mint-to-blue
-edge on the window in front, a faint glow and a little transparency.
+stay tiled on your workspaces, with gaps, no title bars, a flat red edge on the
+window in front, a faint glow and a little transparency. Graphite and grey
+with one red accent, and no gradients.
 
 - **The bar:** your session (`user@host`), the workspaces, the window in front
   in the middle, and live CPU, memory, network throughput, battery and a

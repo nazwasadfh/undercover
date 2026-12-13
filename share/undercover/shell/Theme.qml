@@ -18,14 +18,16 @@ Singleton {
 	// password prompt
 	readonly property bool macshell: root.macos && Quickshell.env("UNDERCOVER_MACSHELL") === "1"
 
-	// hackermode: an operations console. Graphite, a cool blue accent, mint
-	// for "good", amber and red for warnings; light grey text.
-	readonly property color hGreen: "#3ef0b0"
-	readonly property color hCyan: "#4cc2ff"
+	// hackermode: an operations console. Graphite and light grey, one red
+	// accent, amber for a warning; flat colours, no gradients anywhere.
+	readonly property color hAccent: "#ff3347"
+	readonly property color hAccentSoft: "#2eff3347" // a selected row, a hovered button
+	readonly property color hAccentFaint: "#14ff3347" // a header strip
+	readonly property color hBright: "#eef2f5"
 	readonly property color hText: "#c8d3db"
 	readonly property color hDim: "#62798a"
 	readonly property color hFaint: "#1a2833"
-	readonly property color hRed: "#ff5468"
+	readonly property color hRed: "#ff3347"
 	readonly property color hAmber: "#ffb547"
 	readonly property color hPanel: "#e6050a0e" // translucent, blurred by Hyprland
 	readonly property color hBox: "#cc071018" // a panel on the desktop

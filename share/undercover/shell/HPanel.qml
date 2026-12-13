@@ -25,8 +25,8 @@ Item {
 			y: corner.b ? root.height - 10 : 0
 			width: 10
 			height: 10
-			Rectangle { y: corner.b ? 9 : 0; width: 10; height: 1; color: Theme.hCyan }
-			Rectangle { x: corner.r ? 9 : 0; width: 1; height: 10; color: Theme.hCyan }
+			Rectangle { y: corner.b ? 9 : 0; width: 10; height: 1; color: Theme.hAccent }
+			Rectangle { x: corner.r ? 9 : 0; width: 1; height: 10; color: Theme.hAccent }
 		}
 	}
 	Row {
@@ -37,14 +37,14 @@ Item {
 			anchors.verticalCenter: parent.verticalCenter
 			width: 6
 			height: 6
-			color: Theme.hCyan
+			color: Theme.hAccent
 		}
 		HText {
 			text: root.title
 			font.pixelSize: 11
 			font.bold: true
 			font.letterSpacing: 1.5
-			color: Theme.hCyan
+			color: Theme.hAccent
 		}
 	}
 	HText {

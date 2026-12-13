@@ -48,7 +48,7 @@ PanelWindow {
 				Rectangle {
 					width: 2
 					height: parent.height
-					color: toast.critical ? Theme.hRed : Theme.hCyan
+					color: toast.critical ? Theme.hRed : Theme.hAccent
 				}
 				NumberAnimation on x {
 					from: 400
@@ -67,7 +67,7 @@ PanelWindow {
 						height: 14
 						HText {
 							text: (toast.critical ? "CRITICAL  ·  " : "") + (toast.modelData.appName || "notification").toUpperCase()
-							color: toast.critical ? Theme.hRed : Theme.hCyan
+							color: toast.critical ? Theme.hRed : Theme.hAccent
 							font.pixelSize: 11
 							font.bold: true
 							font.letterSpacing: 1
@@ -82,7 +82,7 @@ PanelWindow {
 					HText {
 						width: parent.width
 						text: toast.modelData.summary || ""
-						color: "#e8f1f6"
+						color: Theme.hBright
 						font.pixelSize: 13
 						font.bold: true
 					}
@@ -105,14 +105,14 @@ PanelWindow {
 								required property var modelData
 								width: actText.implicitWidth + 14
 								height: 20
-								color: actArea.containsMouse ? "#264cc2ff" : "transparent"
+								color: actArea.containsMouse ? Theme.hAccentSoft : "transparent"
 								border.width: 1
-								border.color: actArea.containsMouse ? Theme.hCyan : Theme.hFaint
+								border.color: actArea.containsMouse ? Theme.hAccent : Theme.hFaint
 								HText {
 									id: actText
 									anchors.centerIn: parent
 									text: act.modelData.text
-									color: actArea.containsMouse ? "#e8f1f6" : Theme.hText
+									color: actArea.containsMouse ? Theme.hBright : Theme.hText
 									font.pixelSize: 11
 								}
 								MouseArea {

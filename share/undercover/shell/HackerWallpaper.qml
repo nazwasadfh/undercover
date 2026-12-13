@@ -37,14 +37,14 @@ PanelWindow {
 		sourceSize.height: root.height
 	}
 
-	// the grid and the vignette, drawn once
+	// the grid, drawn once
 	Canvas {
 		anchors.fill: parent
 		renderTarget: Canvas.Image
 		onPaint: {
 			const ctx = getContext("2d");
 			ctx.reset();
-			ctx.strokeStyle = "rgba(76, 194, 255, 0.045)";
+			ctx.strokeStyle = "rgba(200, 211, 219, 0.035)";
 			ctx.lineWidth = 1;
 			for (let x = 0.5; x < width; x += 48) {
 				ctx.beginPath();
@@ -59,7 +59,7 @@ PanelWindow {
 				ctx.stroke();
 			}
 			// small crosses where every fourth line meets
-			ctx.strokeStyle = "rgba(76, 194, 255, 0.16)";
+			ctx.strokeStyle = "rgba(255, 51, 71, 0.35)";
 			for (let x = 0.5; x < width; x += 192)
 				for (let y = 0.5; y < height; y += 192) {
 					ctx.beginPath();
@@ -69,27 +69,6 @@ PanelWindow {
 					ctx.lineTo(x, y + 5);
 					ctx.stroke();
 				}
-			const g = ctx.createRadialGradient(width / 2, height / 2, height * 0.35, width / 2, height / 2, height);
-			g.addColorStop(0, "rgba(0,0,0,0)");
-			g.addColorStop(1, "rgba(0,0,0,0.7)");
-			ctx.fillStyle = g;
-			ctx.fillRect(0, 0, width, height);
-		}
-	}
-
-	// a faint line sweeping down the screen
-	Rectangle {
-		width: parent.width
-		height: 120
-		gradient: Gradient {
-			GradientStop { position: 0.0; color: "#004cc2ff" }
-			GradientStop { position: 1.0; color: "#0d4cc2ff" }
-		}
-		NumberAnimation on y {
-			from: -120
-			to: root.height
-			duration: 14000
-			loops: Animation.Infinite
 		}
 	}
 
@@ -108,7 +87,7 @@ PanelWindow {
 		property int labelWidth: 46
 		width: parent ? parent.width : 200
 		height: 16
-		readonly property color tone: meter.value > 0.9 ? Theme.hRed : (meter.value > 0.7 ? Theme.hAmber : Theme.hGreen)
+		readonly property color tone: meter.value > 0.9 ? Theme.hRed : (meter.value > 0.7 ? Theme.hAmber : Theme.hText)
 		HText {
 			width: meter.labelWidth
 			height: parent.height
@@ -152,7 +131,7 @@ PanelWindow {
 			font.pixelSize: 30
 			font.bold: true
 			font.letterSpacing: 4
-			color: "#e8f1f6"
+			color: Theme.hBright
 		}
 		HText {
 			text: Desk.userName + "@" + Desk.hostName + "   ·   linux " + HackerStats.kernel + "   ·   up " + HackerStats.fmtUptime(HackerStats.uptime) + "   ·   load " + HackerStats.load
@@ -169,7 +148,7 @@ PanelWindow {
 			text: Qt.formatDateTime(Desk.clock.date, "HH:mm:ss")
 			font.pixelSize: 30
 			font.bold: true
-			color: "#e8f1f6"
+			color: Theme.hBright
 		}
 		HText {
 			anchors.right: parent.right
@@ -265,7 +244,7 @@ PanelWindow {
 							width: 66
 							horizontalAlignment: Text.AlignRight
 							text: proc.modelData.cpu.toFixed(1)
-							color: proc.modelData.cpu > 50 ? Theme.hAmber : Theme.hGreen
+							color: proc.modelData.cpu > 50 ? Theme.hAmber : Theme.hText
 						}
 						HText { width: 66; horizontalAlignment: Text.AlignRight; text: proc.modelData.mem.toFixed(1) }
 					}
@@ -303,9 +282,9 @@ PanelWindow {
 							HText {
 								width: 70
 								text: ifc.modelData.state
-								color: ifc.modelData.state === "UP" ? Theme.hGreen : Theme.hDim
+								color: ifc.modelData.state === "UP" ? Theme.hText : Theme.hDim
 							}
-							HText { text: ifc.modelData.addr; color: Theme.hCyan }
+							HText { text: ifc.modelData.addr; color: Theme.hAccent }
 						}
 					}
 				}
@@ -320,7 +299,7 @@ PanelWindow {
 					onPaint: {
 						const ctx = getContext("2d");
 						ctx.reset();
-						ctx.strokeStyle = "rgba(76, 194, 255, 0.12)";
+						ctx.strokeStyle = "rgba(200, 211, 219, 0.08)";
 						for (let i = 1; i < 4; i++) {
 							ctx.beginPath();
 							ctx.moveTo(0, Math.round(height * i / 4) + 0.5);
@@ -329,18 +308,10 @@ PanelWindow {
 						}
 						const rx = HackerStats.rxHistory, tx = HackerStats.txHistory, n = HackerStats.historyLength;
 						const top = Math.max(65536, ...rx, ...tx) * 1.15;
-						function line(data, color, fill) {
+						function line(data, color) {
 							if (data.length < 2)
 								return;
 							const step = width / (n - 1), x0 = width - (data.length - 1) * step;
-							ctx.beginPath();
-							ctx.moveTo(x0, height);
-							for (let i = 0; i < data.length; i++)
-								ctx.lineTo(x0 + i * step, height - data[i] / top * height);
-							ctx.lineTo(width, height);
-							ctx.closePath();
-							ctx.fillStyle = fill;
-							ctx.fill();
 							ctx.beginPath();
 							for (let i = 0; i < data.length; i++)
 								(i ? ctx.lineTo : ctx.moveTo).call(ctx, x0 + i * step, height - data[i] / top * height);
@@ -348,19 +319,19 @@ PanelWindow {
 							ctx.lineWidth = 1.5;
 							ctx.stroke();
 						}
-						line(rx, "#4cc2ff", "rgba(76, 194, 255, 0.12)");
-						line(tx, "#3ef0b0", "rgba(62, 240, 176, 0.10)");
+						line(tx, "#c8d3db");
+						line(rx, "#ff3347");
 					}
 					HText {
 						anchors.right: parent.right
 						y: 2
 						text: "▬ rx   "
-						color: Theme.hCyan
+						color: Theme.hAccent
 						font.pixelSize: 10
 						HText {
 							anchors.left: parent.right
 							text: "▬ tx"
-							color: Theme.hGreen
+							color: Theme.hText
 							font.pixelSize: 10
 						}
 					}
@@ -390,7 +361,7 @@ PanelWindow {
 						visible: (conn.index + 2) * 18 < parent.height
 						HText { width: 60; text: conn.modelData.proto; color: Theme.hDim }
 						HText { width: 230; text: conn.modelData.local }
-						HText { width: 230; text: conn.modelData.peer; color: Theme.hCyan }
+						HText { width: 230; text: conn.modelData.peer; color: Theme.hBright }
 					}
 				}
 			}

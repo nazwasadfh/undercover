@@ -76,17 +76,17 @@ Scope {
 				Rectangle {
 					width: parent.width
 					height: 24
-					color: root.denied ? "#33ff5468" : "#0f4cc2ff"
+					color: root.denied ? Theme.hAccentSoft : Theme.hAccentFaint
 					Rectangle {
 						width: 2
 						height: parent.height
-						color: root.denied ? Theme.hRed : Theme.hCyan
+						color: root.denied ? Theme.hRed : Theme.hAccent
 					}
 					HText {
 						x: 12
 						anchors.verticalCenter: parent.verticalCenter
 						text: root.denied ? "AUTHENTICATION FAILED" : "AUTHENTICATION REQUIRED"
-						color: root.denied ? Theme.hRed : Theme.hCyan
+						color: root.denied ? Theme.hRed : Theme.hAccent
 						font.bold: true
 						font.pixelSize: 11
 						font.letterSpacing: 1.5
@@ -104,7 +104,7 @@ Scope {
 						width: parent.width
 						text: root.flow ? root.flow.message : ""
 						wrapMode: Text.Wrap
-						color: "#e8f1f6"
+						color: Theme.hBright
 					}
 					HText {
 						width: parent.width
@@ -127,7 +127,7 @@ Scope {
 							passwordCharacter: "•"
 							font.family: Theme.hFont
 							font.pixelSize: 14
-							color: "#e8f1f6"
+							color: Theme.hBright
 							enabled: !root.busy
 							onTextChanged: if (text !== "") root.denied = false
 							onAccepted: {

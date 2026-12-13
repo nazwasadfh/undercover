@@ -66,7 +66,7 @@ PanelWindow {
 		Rectangle {
 			width: parent.width
 			height: 24
-			color: "#0f4cc2ff"
+			color: Theme.hAccentFaint
 			Rectangle {
 				anchors.bottom: parent.bottom
 				width: parent.width
@@ -76,13 +76,13 @@ PanelWindow {
 			Rectangle {
 				width: 2
 				height: parent.height
-				color: Theme.hCyan
+				color: Theme.hAccent
 			}
 			HText {
 				x: 12
 				anchors.verticalCenter: parent.verticalCenter
 				text: "LAUNCH"
-				color: Theme.hCyan
+				color: Theme.hAccent
 				font.bold: true
 				font.pixelSize: 11
 				font.letterSpacing: 1.5
@@ -109,19 +109,19 @@ PanelWindow {
 				spacing: 8
 				HText {
 					text: Desk.userName + "@" + Desk.hostName + " ❯"
-					color: Theme.hGreen
+					color: Theme.hAccent
 					font.pixelSize: 15
 				}
 				TextInput {
 					id: input
 					width: parent.width - 220
-					color: "#e8f1f6"
+					color: Theme.hBright
 					font.family: Theme.hFont
 					font.pixelSize: 15
 					cursorVisible: true
 					cursorDelegate: Rectangle {
 						width: 8
-						color: Theme.hCyan
+						color: Theme.hAccent
 						SequentialAnimation on opacity {
 							loops: Animation.Infinite
 							NumberAnimation { to: 0; duration: 0 }
@@ -157,12 +157,12 @@ PanelWindow {
 					readonly property bool lit: hit.index === root.sel || hitArea.containsMouse
 					width: column.width
 					height: 26
-					color: hit.lit ? "#1f4cc2ff" : "transparent"
+					color: hit.lit ? Theme.hAccentSoft : "transparent"
 					Rectangle {
 						visible: hit.lit
 						width: 2
 						height: parent.height
-						color: Theme.hCyan
+						color: Theme.hAccent
 					}
 					Row {
 						x: 6
@@ -183,7 +183,7 @@ PanelWindow {
 						}
 						HText {
 							text: hit.modelData.name
-							color: hit.lit ? "#e8f1f6" : Theme.hText
+							color: hit.lit ? Theme.hBright : Theme.hText
 						}
 						HText {
 							text: hit.modelData.genericName || ""

@@ -72,14 +72,14 @@ local PROFILE_LOOK = {
 		["decoration.shadow.color"] = "rgba(00000052)",
 		["decoration.shadow.color_inactive"] = "rgba(0000002e)",
 	},
-	-- hackermode: tiled as usual, with gaps; a thin mint-to-blue edge on the
-	-- window in front, a faint blue glow, a little transparency over the
+	-- hackermode: tiled as usual, with gaps; a flat red edge on the window
+	-- in front (no gradient), a faint red glow, a little transparency over the
 	-- console, and the animations on.
 	hackermode = {
 		["general.gaps_in"] = 5,
 		["general.gaps_out"] = 10,
 		["general.border_size"] = 2,
-		["general.col.active_border"] = { colors = { "rgba(3ef0b0ff)", "rgba(4cc2ffff)" }, angle = 45 },
+		["general.col.active_border"] = "rgba(ff3347ff)",
 		["general.col.inactive_border"] = "rgba(1a2833ff)",
 		["decoration.rounding"] = 0,
 		["decoration.active_opacity"] = 0.96,
@@ -95,7 +95,7 @@ local PROFILE_LOOK = {
 		["decoration.shadow.range"] = 16,
 		["decoration.shadow.render_power"] = 2,
 		["decoration.shadow.offset"] = { 0, 0 },
-		["decoration.shadow.color"] = "rgba(4cc2ff38)",
+		["decoration.shadow.color"] = "rgba(ff334730)",
 		["decoration.shadow.color_inactive"] = "rgba(00000000)",
 		["animations.enabled"] = true,
 	},
