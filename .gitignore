@@ -3,3 +3,5 @@ pkg/
 src/
 *.pkg.tar.*
 build/
+wallpapers/*
+!wallpapers/PUT_win10.jpg_AND_win11.jpg_HERE.txt

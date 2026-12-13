@@ -28,7 +28,7 @@ is; `off` with a profile other than the active one is an error.
 | Quick panels | Action Center, separate flyouts for network, volume, battery and calendar | Quick Settings (Wi-Fi with a network page, Bluetooth, Airplane mode, Energy saver, Night light, Do not disturb, brightness, volume with an output page) and the notification centre with a calendar and Focus |
 | Windows | square, 1 px blue border, no blur | rounded corners, a soft grey edge, bigger shadows, blur behind translucent windows and panels |
 | Title bars | white, 30 px | light grey, 32 px, wider caption buttons |
-| Wallpaper | `wallpaper/win10.jpg`, else `win10.svg` | `wallpaper/win11.jpg`, else `win11.svg` (an original blue bloom) |
+| Wallpaper | `wallpapers/win10.jpg` if you add it, else `win10.svg` | `wallpapers/win11.jpg` if you add it, else `win11.svg` (an original blue bloom) |
 
 Both share the window layout, the single desktop, Task View, the cursors, the
 notification server and the UAC dialog described below.
@@ -57,7 +57,7 @@ configs are not touched.
 | One desktop | Windows has no workspaces, so all windows come to the workspace that was open when undercover started. A taskbar click brings the window to you instead of switching workspaces; new windows sent elsewhere by rules come here too; switching to another workspace (by a key bind or an app asking for focus) brings its windows to this desktop. Windows on special workspaces (scratchpads) come when clicked. `undercover off` sends every window back where it came from |
 | Windows | a white title bar with ─ □ ✕ (the hyprbars plugin, when installed), no gaps, square corners, a 1 px #0078D7 border, a shadow, no blur and no animations; the effects of the borders-plus-plus and dynamic-cursors plugins are turned off meanwhile |
 | Cursor | the bundled Windows-style `undercover-cursors` theme (or an installed theme like `Windows-10`/`We10X`) |
-| Wallpaper | `share/undercover/wallpaper/win10.jpg` when present; otherwise a built-in drawing in the style of the Windows 10 wallpaper. A Recycle Bin icon on the desktop |
+| Wallpaper | `wallpapers/win10.jpg` when you add it (see [Wallpapers](#wallpapers)); otherwise a built-in drawing in the style of the Windows 10 wallpaper. A Recycle Bin icon on the desktop |
 
 ## What it leaves alone
 
@@ -154,9 +154,17 @@ the pinned apps and Start menu tiles.
 - The Windows key bind with a hyprlang config: `off` reloads the whole config,
   so `exec=` lines (not `exec-once=`) run again.
 
+## Wallpapers
+
+The real Windows wallpapers belong to Microsoft, so they are not in this
+repository. To use them, put `win10.jpg` and `win11.jpg` (or `.png`) in the
+`wallpapers/` folder before `makepkg -si` or `make install`. Git ignores
+everything in that folder. Without them, undercover uses its own drawings.
+
+After installing, you can also put them in `~/.local/share/undercover/wallpaper/`
+without rebuilding, or point `UNDERCOVER_WALLPAPER` at any picture.
+
 ## License
 
 MIT. The icons, cursors and the drawn wallpapers (`win10.svg`, `win11.svg`)
-are original drawings from this repository. `win10.jpg` and `win11.jpg` are
-Microsoft's Windows wallpapers: they are not covered by the MIT license and
-should not be published with the repository.
+are original drawings from this repository.

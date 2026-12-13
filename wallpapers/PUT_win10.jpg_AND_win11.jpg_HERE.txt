@@ -1,0 +1,12 @@
+Put win10.jpg and win11.jpg here (or .png).
+
+They are the Windows wallpapers, which belong to Microsoft, so they are not
+part of this repository: every file in this folder except this one is
+ignored by git.
+
+- make install / makepkg -si copies them into /usr/share/undercover/wallpaper.
+- Running from this checkout (bin/undercover) uses them straight from here.
+- After installing, you can also put them in
+  ~/.local/share/undercover/wallpaper/ without rebuilding.
+
+Without them, undercover uses its own drawings (win10.svg, win11.svg).

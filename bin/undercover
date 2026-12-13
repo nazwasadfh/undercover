@@ -306,8 +306,13 @@ wallpaper_file() {
 		readlink -f -- "$UNDERCOVER_WALLPAPER"
 		return
 	fi
-	for ext in jpg png; do
-		[[ -r $dir/$PROFILE.$ext ]] && { printf '%s\n' "$dir/$PROFILE.$ext"; return; }
+	# the user's own copy, the source tree's wallpapers/ folder, the installed one
+	local d
+	for d in "${XDG_DATA_HOME:-$HOME/.local/share}/undercover/wallpaper" \
+		"${SHARE%/share/undercover}/wallpapers" "$dir"; do
+		for ext in jpg png; do
+			[[ -r $d/$PROFILE.$ext ]] && { printf '%s\n' "$d/$PROFILE.$ext"; return; }
+		done
 	done
 	# running from the source tree: build it once
 	cache=${XDG_CACHE_HOME:-$HOME/.cache}/undercover/$PROFILE.png

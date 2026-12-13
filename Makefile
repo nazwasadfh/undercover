@@ -7,7 +7,7 @@ APPDIR   = $(PREFIX)/share/applications
 DOCDIR   = $(PREFIX)/share/doc/undercover
 LICDIR   = $(PREFIX)/share/licenses/undercover
 
-# each profile's wallpaper drawing, as PNG (a profile's .jpg wins when present)
+# each profile's wallpaper drawing, as PNG (wallpapers/PROFILE.jpg wins when present)
 WALLPAPERS = share/undercover/wallpaper/win10.png share/undercover/wallpaper/win11.png
 CURSORS   = build/undercover-cursors
 
@@ -34,6 +34,10 @@ install: all
 	install -Dm644 -t "$(DESTDIR)$(DATADIR)/shell/icons" share/undercover/shell/icons/*.svg
 	install -Dm644 -t "$(DESTDIR)$(DATADIR)/shell/icons/dark" share/undercover/shell/icons/dark/*.svg
 	install -Dm644 -t "$(DESTDIR)$(DATADIR)/wallpaper" share/undercover/wallpaper/*
+	@# the Windows wallpapers are not in git: install them only if the user added them
+	for f in wallpapers/win10.jpg wallpapers/win10.png wallpapers/win11.jpg wallpapers/win11.png; do \
+		if [ -f "$$f" ]; then install -Dm644 -t "$(DESTDIR)$(DATADIR)/wallpaper" "$$f" || exit 1; fi; \
+	done
 	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-cursors" $(CURSORS)/index.theme
 	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-cursors/cursors" $(CURSORS)/cursors/*
 	install -Dm644 undercover.desktop "$(DESTDIR)$(APPDIR)/undercover.desktop"
