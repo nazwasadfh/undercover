@@ -179,9 +179,120 @@ def fluent():
     }
 
 
+def mac():
+    """macOS glyphs (SF Symbols in spirit, original drawings): dark for the
+    light menu bar and popovers, and a white copy ("-w") of the ones drawn on
+    the blue Control Center buttons. Plus a few full-colour Dock icons."""
+    dark, white = "#1d1d1f", "#ffffff"
+
+    def glyphs(c):
+        st = 'fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"'
+
+        def s(w=1.3):
+            return st.format(c=c, w=w)
+
+        def wifi(level):
+            # a fan of three arcs over a dot; the ones above the level are faint
+            arcs = ["M5.6 10.4a3.4 3.4 0 0 1 4.8 0", "M3.4 8.1a6.6 6.6 0 0 1 9.2 0", "M1.2 5.8a9.8 9.8 0 0 1 13.6 0"]
+            body = f'<circle cx="8" cy="12.6" r="1.25" fill="{c}"/>'
+            for i, d in enumerate(arcs):
+                op = "1" if i < level else "0.25"
+                body += f'<path d="{d}" {s(1.6)} opacity="{op}"/>'
+            return svg(body, color=c)
+
+        return {
+            "apple": svg(
+                f'<path fill="{c}" d="M8 4.7c-1.1 0-1.9-.6-3-.6-1.8 0-3.1 1.6-3.1 4 0 3.1 2 6.5 3.5 6.5.9 0 1.4-.5 2.6-.5'
+                's1.6.5 2.6.5c1.4 0 2.8-2.2 3.4-4-1.4-.6-2.2-1.8-2.2-3.2 0-1.2.6-2.2 1.5-2.8-.7-.5-1.6-.6-2.3-.6'
+                '-1.1 0-1.9.6-3 .6z"/><path fill="{c}" d="M8.1 3.9c-.1-1.3.9-2.5 2.3-2.6.1 1.4-.9 2.5-2.3 2.6z"/>', color=c),
+            "control-center": svg(
+                f'<rect x="1.5" y="2.2" width="13" height="5" rx="2.5" {s(1.2)}/><circle cx="12" cy="4.7" r="1.6" fill="{c}"/>'
+                f'<rect x="1.5" y="8.8" width="13" height="5" rx="2.5" {s(1.2)}/><circle cx="4" cy="11.3" r="1.6" fill="{c}"/>', color=c),
+            "search": svg(f'<circle cx="6.6" cy="6.6" r="4.6" {s(1.6)}/><path d="M10.1 10.1l4.1 4.1" {s(1.8)}/>', color=c),
+            "wifi-0": wifi(0), "wifi-1": wifi(1), "wifi-2": wifi(2), "wifi-3": wifi(3),
+            "wifi-off": svg(f'<circle cx="8" cy="12.6" r="1.25" fill="{c}"/>'
+                            f'<path d="M5.6 10.4a3.4 3.4 0 0 1 4.8 0M3.4 8.1a6.6 6.6 0 0 1 9.2 0M1.2 5.8a9.8 9.8 0 0 1 13.6 0" {s(1.6)} opacity="0.25"/>'
+                            f'<path d="M2.5 2l11 11" {s(1.4)}/>', color=c),
+            "ethernet": svg(f'<path d="M3 4.5h10v6.5H3zM5.5 11v2.5h5V11M5.5 6.8v2M8 6.8v2M10.5 6.8v2" {s(1.2)}/>', color=c),
+            "bluetooth": svg(f'<path d="M4.5 5.2L11.3 10.8 8 13.7V2.3l3.3 2.9-6.8 5.6" {s(1.4)}/>', color=c),
+            "airdrop": svg(f'<circle cx="8" cy="9" r="1.4" fill="{c}"/><path d="M5.2 12a4 4 0 1 1 5.6 0" {s(1.3)}/>'
+                           f'<path d="M3.3 14a6.6 6.6 0 1 1 9.4 0" {s(1.3)}/>', color=c),
+            "moon": svg(f'<path fill="{c}" d="M9.8 1.6a6.6 6.6 0 1 0 4.8 9.6 5.4 5.4 0 0 1-4.8-9.6z"/>', color=c),
+            "sun": svg(f'<circle cx="8" cy="8" r="2.9" fill="{c}"/>'
+                       f'<path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1'
+                       f'M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1" {s(1.3)}/>', color=c),
+            "speaker": svg(f'<path fill="{c}" d="M1.5 5.8h2.8L8 2.7v10.6L4.3 10.2H1.5z"/>'
+                           f'<path d="M10.2 5.8a3 3 0 0 1 0 4.4M12.1 3.9a5.8 5.8 0 0 1 0 8.2" {s(1.3)}/>', color=c),
+            "speaker-off": svg(f'<path fill="{c}" d="M1.5 5.8h2.8L8 2.7v10.6L4.3 10.2H1.5z"/>'
+                               f'<path d="M10.5 6l4 4M14.5 6l-4 4" {s(1.3)}/>', color=c),
+            "play": svg(f'<path fill="{c}" d="M4.5 2.6v10.8c0 .5.5.8.9.5l8.1-5.4a.6.6 0 0 0 0-1L5.4 2.1c-.4-.3-.9 0-.9.5z"/>', color=c),
+            "pause": svg(f'<rect x="3.6" y="2.5" width="3" height="11" rx=".8" fill="{c}"/><rect x="9.4" y="2.5" width="3" height="11" rx=".8" fill="{c}"/>', color=c),
+            "next": svg(f'<path fill="{c}" d="M1.5 3.5v9l6-4.5zM8 3.5v9l6-4.5z"/>', color=c),
+            "previous": svg(f'<path fill="{c}" d="M14.5 3.5v9l-6-4.5zM8 3.5v9L2 8z"/>', color=c),
+            "display": svg(f'<rect x="1.5" y="2.5" width="13" height="8.5" rx="1.3" {s(1.2)}/><path d="M5.5 13.5h5M8 11v2.5" {s(1.2)}/>', color=c),
+            "stage": svg(f'<rect x="5.5" y="3" width="9" height="10" rx="1.3" {s(1.2)}/>'
+                         f'<path d="M1.8 4v2M1.8 7.2v1.6M1.8 10v2" {s(1.5)}/>', color=c),
+            "mirroring": svg(f'<rect x="1.5" y="2.5" width="13" height="8.5" rx="1.3" {s(1.2)}/>'
+                             f'<rect x="4.5" y="5" width="7" height="3.5" rx=".6" fill="{c}"/>', color=c),
+            "battery-saver": svg(f'<rect x="1.5" y="4.5" width="11.5" height="7" rx="2" {s(1.1)}/><path d="M14.4 6.8v2.4" {s(1.3)}/>'
+                                 f'<rect x="3.2" y="6.2" width="4" height="3.6" rx=".8" fill="{c}"/>', color=c),
+            "keyboard": svg(f'<rect x="1.2" y="4" width="13.6" height="8" rx="1.4" {s(1.1)}/>'
+                            f'<path d="M3.6 6.6h.1M6 6.6h.1M8.4 6.6h.1M10.8 6.6h.1M3.6 9.4h.1M12.4 9.4h.1M5.6 9.4h4.8" {s(1.3)}/>', color=c),
+            "chevron-right": svg(f'<path d="M6 3.5L10.5 8 6 12.5" {s(1.5)}/>', color=c),
+            "chevron-down": svg(f'<path d="M3.5 6L8 10.5 12.5 6" {s(1.5)}/>', color=c),
+            "check": svg(f'<path d="M3 8.6l3.1 3.1L13 4.8" {s(1.6)}/>', color=c),
+            "close": svg(f'<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" {s(1.4)}/>', color=c),
+            "bell": svg(f'<path d="M8 1.8a4.2 4.2 0 0 0-4.2 4.2v3.2L2.4 11.6h11.2l-1.4-2.4V6A4.2 4.2 0 0 0 8 1.8z" fill="{c}"/>'
+                        f'<path d="M6.2 13.2a1.9 1.9 0 0 0 3.6 0" {s(1.3)}/>', color=c),
+            "bolt": svg('<path d="M9.4 1.2L3.2 9.1h4.1l-1 5.7 6.5-8.2H8.6z" fill="#1d1d1f" stroke="#ffffff" stroke-width="1.1" stroke-linejoin="round"/>', color=c),
+            "gear": svg(f'<circle cx="8" cy="8" r="2.2" {s(1.2)}/>'
+                        f'<path d="M6.9 1.5h2.2l.4 1.8 1.3.7 1.7-.7 1.1 1.9-1.3 1.2v1.4l1.3 1.2-1.1 1.9-1.7-.7-1.3.7-.4 1.8H6.9'
+                        f'l-.4-1.8-1.3-.7-1.7.7-1.1-1.9 1.3-1.2V6.4L2.4 5.2l1.1-1.9 1.7.7 1.3-.7z" {s(1.2)}/>', color=c),
+        }
+
+    icons = {"m-" + k: v for k, v in glyphs(dark).items()}
+    for k, v in glyphs(white).items():
+        icons["m-" + k + "-w"] = v
+
+    # ---- full-colour Dock icons (64 px, the rounded-square "squircle" of macOS)
+    def tile(defs, body):
+        return ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+                f'<defs>{defs}</defs>{body}</svg>\n')
+
+    squircle = "M32 4c17 0 28 0 28 28S49 60 32 60 4 60 4 32 15 4 32 4z"
+    colors = ["#ff5f57", "#ffbd2e", "#28c840", "#32ade6", "#5e5ce6", "#bf5af2", "#ff375f", "#ff9f0a", "#30d158"]
+    cells = "".join(
+        f'<rect x="{15 + (i % 3) * 12}" y="{15 + (i // 3) * 12}" width="10" height="10" rx="3" fill="{col}"/>'
+        for i, col in enumerate(colors))
+    icons["m-launchpad"] = tile(
+        '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f2f5"/>'
+        '<stop offset="1" stop-color="#c9cad1"/></linearGradient>',
+        f'<path d="{squircle}" fill="url(#g)"/><path d="{squircle}" fill="none" stroke="#00000014"/>{cells}')
+
+    can = ('<linearGradient id="b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9dbe1"/>'
+           '<stop offset=".5" stop-color="#f7f8fa"/><stop offset="1" stop-color="#c8cbd3"/></linearGradient>')
+    body = ('<path d="M13 17h38l-3.6 39.5c-.2 2-1.9 3.5-3.9 3.5H20.5c-2 0-3.7-1.5-3.9-3.5z" fill="url(#b)" fill-opacity=".9"'
+            ' stroke="#9ea3ad" stroke-width="1"/>'
+            '<path d="M22 22l1.4 33M28 22l.5 33M36 22l-.5 33M42 22l-1.4 33" stroke="#aeb3bd" stroke-width="1.2" stroke-linecap="round"/>'
+            '<ellipse cx="32" cy="17" rx="19.5" ry="3.6" fill="#eef0f3" stroke="#9ea3ad" stroke-width="1"/>')
+    icons["m-trash"] = tile(can, body)
+    papers = ('<path d="M18 16c2-7 9-9 13-6 3-4 11-3 13 2 4 0 7 3 5 6H16c-1-1 0-2 2-2z" fill="#ffffff" stroke="#b9bdc6"/>'
+              '<path d="M24 13l5 3M35 10l1 6M42 13l-3 4" stroke="#c9ccd3" stroke-width="1"/>')
+    icons["m-trash-full"] = tile(can, body.replace('<ellipse', papers + '<ellipse', 1))
+
+    icons["m-lock"] = tile(
+        '<linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c84c"/>'
+        '<stop offset="1" stop-color="#e0a21b"/></linearGradient>',
+        '<path d="M21 28v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#8e9097" stroke-width="5"/>'
+        '<rect x="14" y="27" width="36" height="28" rx="6" fill="url(#l)"/>'
+        '<circle cx="32" cy="39" r="3.6" fill="#7a5a0e"/><path d="M32 41v6" stroke="#7a5a0e" stroke-width="3" stroke-linecap="round"/>')
+    return icons
+
+
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "share/undercover/shell/icons")
 sets = [(out, build())]
 sets[0][1].update(fluent())
+sets[0][1].update(mac())
 # the same glyphs, dark and with rounded strokes, for the light Windows 11 theme
 W, BG = "#1b1b1b", "#f3f3f3"
 LINE = 'fill="none" stroke="{c}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"'

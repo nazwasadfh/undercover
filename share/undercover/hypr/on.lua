@@ -49,6 +49,29 @@ local PROFILE_LOOK = {
 		["decoration.shadow.color"] = "rgba(00000047)",
 		["decoration.shadow.color_inactive"] = "rgba(00000026)",
 	},
+	-- macOS: a hairline edge, rounder corners, the big soft shadow of a Mac
+	-- window, and vibrancy (blur) behind the menu bar, the Dock and the
+	-- popovers and their menus.
+	macos = {
+		["general.col.active_border"] = "rgba(00000038)",
+		["general.col.inactive_border"] = "rgba(00000024)",
+		["decoration.rounding"] = 10,
+		["decoration.rounding_power"] = 2.0,
+		["decoration.blur.enabled"] = true,
+		["decoration.blur.size"] = 20,
+		["decoration.blur.passes"] = 3,
+		["decoration.blur.noise"] = 0.015,
+		["decoration.blur.contrast"] = 1.0,
+		["decoration.blur.brightness"] = 1.0,
+		["decoration.blur.vibrancy"] = 0.3,
+		["decoration.blur.popups"] = true,
+		["decoration.blur.popups_ignorealpha"] = 0.3,
+		["decoration.shadow.range"] = 40,
+		["decoration.shadow.render_power"] = 3,
+		["decoration.shadow.offset"] = { 0, 12 },
+		["decoration.shadow.color"] = "rgba(00000052)",
+		["decoration.shadow.color_inactive"] = "rgba(0000002e)",
+	},
 }
 for key, value in pairs(PROFILE_LOOK[PROFILE] or {}) do
 	LOOK[key] = value
@@ -127,14 +150,44 @@ for _, rule in ipairs(U.layer_rules or {}) do
 	pcall(function() rule:set_enabled(false) end)
 end
 U.layer_rules = {}
-if PROFILE == "win11" then
+local BLURRED = {
+	win11 = "^undercover-(taskbar|start|flyout|quick|notifications|toast)$",
+	macos = "^undercover-(menubar|dock|spotlight|launchpad|control|notifications|toast|about|auth)$",
+}
+if BLURRED[PROFILE] then
 	local ok, rule = pcall(hl.layer_rule, {
-		match = { namespace = "^undercover-(taskbar|start|flyout|quick|notifications|toast)$" },
+		match = { namespace = BLURRED[PROFILE] },
 		blur = true,
 		ignore_alpha = 0.3,
 	})
 	if ok and rule then
 		U.layer_rules[#U.layer_rules + 1] = rule
+	end
+end
+
+-- MacShell (--macos, when it is found): what its installer would add to
+-- hyprland.lua, only for as long as undercover is on. MACSHELL.binds holds
+-- just the keys the user has not bound already: { combo, command } pairs.
+local MACSHELL = @MACSHELL@
+if MACSHELL then
+	for _, r in ipairs({
+		{ "macdock", { blur = true, ignore_alpha = 0.2, no_anim = true } },
+		{ "macspot", { blur = true, ignore_alpha = 0.05, no_anim = true } },
+		{ "macbarbg", { blur = true, ignore_alpha = 0.05, no_anim = true } },
+		{ "macshot", { no_anim = true } },
+	}) do
+		local spec = r[2]
+		spec.match = { namespace = r[1] }
+		local ok, rule = pcall(hl.layer_rule, spec)
+		if ok and rule then
+			U.layer_rules[#U.layer_rules + 1] = rule
+		end
+	end
+	for _, b in ipairs(MACSHELL.binds or {}) do
+		local ok, bind = pcall(hl.bind, b[1], hl.dsp.exec_cmd(b[2]))
+		if ok and bind then
+			U.binds[#U.binds + 1] = bind
+		end
 	end
 end
 

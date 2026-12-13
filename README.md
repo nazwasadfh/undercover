@@ -1,7 +1,7 @@
 # undercover
 
-One command turns a Hyprland session into something that looks like Windows 10
-or Windows 11 from across the room. A second one puts everything back, like
+One command turns a Hyprland session into something that looks like Windows 10,
+Windows 11 or macOS from across the room. A second one puts everything back, like
 `kali-undercover` does on Kali Linux.
 
 ```
@@ -10,12 +10,13 @@ undercover --win10 off    # back to your desktop
 undercover --win11 on     # the Windows 11 disguise (switches over from win10)
 undercover --win11 off
 undercover --win11        # on or off
+undercover --macos on     # the macOS disguise
 undercover                # while it is on: back to your desktop
 undercover status         # "on (win11)" or "off"
 ```
 
 While the disguise is off, a profile is required: `undercover` or
-`undercover on` without `--win10` or `--win11` is an error. While it is on,
+`undercover on` without `--win10`, `--win11` or `--macos` is an error. While it is on,
 `undercover` and `undercover off` switch off the active profile, whichever it
 is; `off` with a profile other than the active one is an error.
 
@@ -32,6 +33,38 @@ is; `off` with a profile other than the active one is an error.
 
 Both share the window layout, the single desktop, Task View, the cursors, the
 notification server and the UAC dialog described below.
+
+### macOS
+
+`--macos` gives the windows macOS title bars (the red, yellow and green
+"traffic lights" on the left, a centred title; needs hyprbars), rounded
+corners and big soft shadows, black arrow cursors and an original dusk
+wallpaper (`wallpapers/macos.jpg` wins if you add one).
+
+The rest of the desktop comes from [MacShell](https://github.com/0-ss/MacShell)
+(MIT), a macOS Tahoe shell for Quickshell with Liquid Glass, when it is found:
+
+1. `UNDERCOVER_MACSHELL=/path/to/MacShell`, if set (`none` turns MacShell off),
+2. `~/.config/quickshell/MacShell`, if you installed MacShell yourself,
+3. the copy in the package (`makepkg` fetches it), or `build/macshell` in the
+   source tree (`make macshell`).
+
+undercover then does what MacShell's installer would do, but only in the
+running session. The layer rules (blur behind the glass) and MacShell's keys
+(Super+Space Spotlight, Alt+Tab switcher, Super+V clipboard, Super+. emoji,
+Print screenshot, Ctrl+Alt+W wallpapers, Super+Z settings) go in with
+`hyprctl eval`; a key you have already bound keeps your action. Nothing is
+written to `hyprland.lua`. MacShell keeps its settings in `~/.config/macbar`,
+`macdock`, `macshell`, `macwidgets` and `maclock`: undercover saves them first
+and puts them back as they were on `off` (folders that were not there are
+removed), along with the caches it creates and the clipboard watchers it
+starts. undercover draws the wallpaper and the password prompt; MacShell's
+wallpaper picker changes it through `undercover wallpaper FILE`.
+
+Without MacShell undercover draws its own macOS desktop: a menu bar with the
+Apple and app menus, the Dock with Launchpad and the Trash, Spotlight (apps,
+a calculator, web search), Launchpad, Control Center, the notification centre
+and desktop widgets.
 
 It works on **Arch** and on **Artix** (dinit, OpenRC, runit, s6). No service
 manager is used: everything happens in the user session. The power menu uses
@@ -106,7 +139,7 @@ Without a package: `make && sudo make install` (or `make PREFIX=$HOME/.local ins
 It also runs straight from the repository: `./bin/undercover`.
 
 Dependencies: `hyprland quickshell jq procps-ng util-linux xdg-utils`; to build,
-`librsvg` and `python`. Optional: `ttf-selawik` from the AUR (an open font close
+`librsvg`, `python` and `git`. Optional: `ttf-selawik` from the AUR (an open font close
 to Segoe UI), hyprbars from `hyprland-plugins` (through `hyprpm`), `networkmanager`,
 `brightnessctl`, `grim` + `slurp` + `wl-clipboard`, `hyprsunset`,
 `power-profiles-daemon`, `pavucontrol`, and `elogind` on Artix.
@@ -131,7 +164,7 @@ bind = SUPER CTRL, U, exec, undercover --win11
 There is also an "Undercover" entry in the application menu (Windows 10, with
 a Windows 11 action in its right-click menu). Other commands,
 handy for your own shortcuts: `undercover start-menu`, `undercover search`,
-`undercover action-center`.
+`undercover action-center`, `undercover launchpad`.
 
 ## Settings
 
@@ -157,7 +190,8 @@ the pinned apps and Start menu tiles.
 ## Wallpapers
 
 The real Windows wallpapers belong to Microsoft, so they are not in this
-repository. To use them, put `win10.jpg` and `win11.jpg` (or `.png`) in the
+repository. To use them, put `win10.jpg` and `win11.jpg` (or `.png`; `macos.jpg`
+for macOS) in the
 `wallpapers/` folder before `makepkg -si` or `make install`. Git ignores
 everything in that folder. Without them, undercover uses its own drawings.
 
@@ -166,5 +200,7 @@ without rebuilding, or point `UNDERCOVER_WALLPAPER` at any picture.
 
 ## License
 
-MIT. The icons, cursors and the drawn wallpapers (`win10.svg`, `win11.svg`)
-are original drawings from this repository.
+MIT. The icons, cursors and the drawn wallpapers (`win10.svg`, `win11.svg`,
+`macos.svg`) are original drawings from this repository. MacShell, when the
+package includes it, is MIT by its own author (its licence is installed as
+`MacShell-LICENSE`).

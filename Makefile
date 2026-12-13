@@ -8,10 +8,17 @@ DOCDIR   = $(PREFIX)/share/doc/undercover
 LICDIR   = $(PREFIX)/share/licenses/undercover
 
 # each profile's wallpaper drawing, as PNG (wallpapers/PROFILE.jpg wins when present)
-WALLPAPERS = share/undercover/wallpaper/win10.png share/undercover/wallpaper/win11.png
+WALLPAPERS = share/undercover/wallpaper/win10.png share/undercover/wallpaper/win11.png share/undercover/wallpaper/macos.png
 CURSORS   = build/undercover-cursors
+MACCURSORS = build/undercover-mac-cursors
 
-.PHONY: all install uninstall check clean icons
+# MacShell (github.com/0-ss/MacShell, MIT) draws --macos when it is present:
+# `make macshell` fetches the tested commit; `make install` ships it if found
+MACSHELL_URL    = https://github.com/0-ss/MacShell
+MACSHELL_COMMIT = a4144b3db29f9c075545524efc268e6f66e77ba5
+MACSHELL_SRC   ?= build/macshell
+
+.PHONY: all install uninstall check clean icons macshell
 
 all: $(WALLPAPERS) $(CURSORS)
 
@@ -21,11 +28,17 @@ share/undercover/wallpaper/%.png: share/undercover/wallpaper/%.svg
 $(CURSORS): tools/make-cursors.py
 	python3 tools/make-cursors.py build
 
-# the shell icons and the Windows 11 drawing are committed; regenerate them
-# after editing the scripts
+# the shell icons and the Windows 11 and macOS drawings are committed;
+# regenerate them after editing the scripts
 icons:
 	python3 tools/make-icons.py share/undercover/shell/icons
 	python3 tools/make-bloom.py share/undercover/wallpaper/win11.svg
+	python3 tools/make-waves.py share/undercover/wallpaper/macos.svg
+
+macshell:
+	@if [ ! -d "$(MACSHELL_SRC)/.git" ]; then git clone -q "$(MACSHELL_URL)" "$(MACSHELL_SRC)"; fi
+	git -C "$(MACSHELL_SRC)" fetch -q origin "$(MACSHELL_COMMIT)" 2>/dev/null || true
+	git -C "$(MACSHELL_SRC)" -c advice.detachedHead=false checkout -q "$(MACSHELL_COMMIT)"
 
 install: all
 	install -Dm755 bin/undercover "$(DESTDIR)$(BINDIR)/undercover"
@@ -40,21 +53,30 @@ install: all
 	done
 	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-cursors" $(CURSORS)/index.theme
 	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-cursors/cursors" $(CURSORS)/cursors/*
+	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-mac-cursors" $(MACCURSORS)/index.theme
+	install -Dm644 -t "$(DESTDIR)$(ICONDIR)/undercover-mac-cursors/cursors" $(MACCURSORS)/cursors/*
 	install -Dm644 undercover.desktop "$(DESTDIR)$(APPDIR)/undercover.desktop"
 	install -Dm644 -t "$(DESTDIR)$(DOCDIR)" README.md undercover.conf.example
 	install -Dm644 LICENSE "$(DESTDIR)$(LICDIR)/LICENSE"
+	@if [ -f "$(MACSHELL_SRC)/MacShell/shell.qml" ]; then \
+		echo "installing MacShell from $(MACSHELL_SRC)"; \
+		mkdir -p "$(DESTDIR)$(DATADIR)/macshell" && \
+		cp -r "$(MACSHELL_SRC)/MacShell/." "$(DESTDIR)$(DATADIR)/macshell/" && \
+		rm -f "$(DESTDIR)$(DATADIR)/macshell/.gitkeep" && \
+		install -Dm644 "$(MACSHELL_SRC)/LICENSE" "$(DESTDIR)$(LICDIR)/MacShell-LICENSE" || exit 1; \
+	fi
 
 uninstall:
 	rm -f "$(DESTDIR)$(BINDIR)/undercover" "$(DESTDIR)$(APPDIR)/undercover.desktop"
 	rm -rf "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DOCDIR)" "$(DESTDIR)$(LICDIR)" \
-		"$(DESTDIR)$(ICONDIR)/undercover-cursors"
+		"$(DESTDIR)$(ICONDIR)/undercover-cursors" "$(DESTDIR)$(ICONDIR)/undercover-mac-cursors"
 
 check:
 	bash -n bin/undercover
 	@if command -v shellcheck >/dev/null; then shellcheck bin/undercover; fi
 	@if command -v luac >/dev/null; then \
 		d=$$(mktemp -d) && \
-		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/; s/@PROFILE@/"win11"/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
+		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/; s/@PROFILE@/"win11"/; s/@MACSHELL@/{ binds = { { "a", "b" } } }/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
 		sed 's/@FONT@/"x"/; s/@PROFILE@/"win11"/' share/undercover/hypr/titlebars.lua >"$$d/tb.lua" && \
 		luac -o /dev/null -p "$$d/on.lua" "$$d/tb.lua" share/undercover/hypr/off.lua; \
 		rc=$$?; rm -f "$$d"/*.lua; rmdir "$$d"; exit $$rc; fi

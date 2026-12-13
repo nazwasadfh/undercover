@@ -1,0 +1,16 @@
+# undercover: macOS title bars for a classic (hyprlang) config, applied after
+# titlebars.legacy. Its own buttons replace the Windows ones: the traffic
+# lights on the left (close, minimize, zoom), glyphs on hover.
+plugin:hyprbars:bar_height 28
+plugin:hyprbars:bar_color rgb(ebebeb)
+plugin:hyprbars:col.text rgb(2b2b2b)
+plugin:hyprbars:bar_text_size 13
+plugin:hyprbars:bar_text_align center
+plugin:hyprbars:bar_padding 13
+plugin:hyprbars:bar_button_padding 8
+plugin:hyprbars:bar_buttons_alignment left
+plugin:hyprbars:inactive_button_color rgb(d4d4d4)
+plugin:hyprbars:icon_on_hover true
+plugin:hyprbars:hyprbars-button rgb(ff5f57), 12, ×, hyprctl dispatch killactive, rgb(8c1a10)
+plugin:hyprbars:hyprbars-button rgb(febc2e), 12, −, hyprctl dispatch movetoworkspacesilent special:uc_min, rgb(985700)
+plugin:hyprbars:hyprbars-button rgb(28c840), 12, +, hyprctl dispatch fullscreen 1, rgb(0a6517)

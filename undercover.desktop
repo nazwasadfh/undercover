@@ -1,14 +1,18 @@
 [Desktop Entry]
 Type=Application
 Name=Undercover
-Comment=Make the desktop look like Windows, or switch back
+Comment=Make the desktop look like Windows or macOS, or switch back
 Exec=undercover --win10
 Icon=preferences-desktop-theme
 Terminal=false
 Categories=Utility;
-Keywords=windows;kali;disguise;theme;
-Actions=win11;
+Keywords=windows;macos;kali;disguise;theme;
+Actions=win11;macos;
 
 [Desktop Action win11]
 Name=Windows 11
 Exec=undercover --win11
+
+[Desktop Action macos]
+Name=macOS
+Exec=undercover --macos

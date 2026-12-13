@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# undercover: make a Hyprland session look like Windows 10 or 11, and back again.
+# undercover: make a Hyprland session look like Windows 10, 11 or macOS, and back again.
 #
 # Nothing in the user's configuration is edited. Everything is applied to the
 # running session (hyprctl, a Quickshell desktop from /usr/share/undercover)
@@ -8,9 +8,9 @@
 
 set -uo pipefail
 
-VERSION=0.3.0
+VERSION=0.4.0
 PROG=${0##*/}
-PROFILES=(win10 win11)
+PROFILES=(win10 win11 macos)
 
 SELF=$(readlink -f -- "${BASH_SOURCE[0]}")
 if [[ -n ${UNDERCOVER_SHARE:-} ]]; then
@@ -39,6 +39,7 @@ CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/undercover/undercover.conf
 : "${UNDERCOVER_HYPRBARS:=}"
 : "${UNDERCOVER_PINNED:=}"
 : "${UNDERCOVER_TILES:=}"
+: "${UNDERCOVER_MACSHELL:=auto}"
 # shellcheck source=/dev/null
 [[ -r $CONFIG_FILE ]] && . "$CONFIG_FILE"
 
@@ -101,11 +102,12 @@ hypr_eval() {
 	[[ $out == ok* ]] || say "hyprland: $out"
 }
 
-# The installed font closest to Segoe UI.
+# The installed font closest to Segoe UI (to San Francisco for macOS).
 ui_font() {
 	local f
 	local -a fonts=("Segoe UI" "Selawik" "Open Sans" "Noto Sans" "DejaVu Sans")
 	[[ $PROFILE == win11 ]] && fonts=("Segoe UI Variable Text" "Segoe UI Variable" "${fonts[@]}")
+	[[ $PROFILE == macos ]] && fonts=("SF Pro Text" "SF Pro" "SF Pro Display" "Inter" "Helvetica Neue" "Helvetica" "Nimbus Sans" "Cantarell" "${fonts[@]:2}")
 	for f in "${fonts[@]}"; do
 		fc-list -q "$f" 2>/dev/null && { echo "$f"; return; }
 	done
@@ -113,9 +115,12 @@ ui_font() {
 }
 
 # Find an installed theme of a given kind whose name looks like the profile's
-# Windows (Windows 11 falls back to Windows 10 themes). $1: themes|cursors
-theme_matches() { # $1: theme name, $2: win10|win11
+# system (Windows 11 falls back to Windows 10 themes). $1: themes|cursors
+theme_matches() { # $1: theme name, $2: win10|win11|macos
 	case $2:$1 in
+	macos:WhiteSur* | macos:McMojave* | macos:Mojave* | macos:[Mm]ac[Oo][Ss]* | macos:Sonoma* | macos:Ventura* | \
+		macos:Monterey* | macos:BigSur* | macos:Big-Sur* | macos:Cupertino* | macos:Apple*) ;;
+	macos:*) return 1 ;;
 	win11:[Ww]indows-11* | win11:[Ww]indows11* | win11:[Ww]in11* | win11:Win-11* | win11:We11* | win11:Fluent*) ;;
 	*:[Ww]indows-10* | *:[Ww]indows10* | *:[Ww]in10* | *:We10X* | *:Win-10*) ;;
 	*) return 1 ;;
@@ -126,12 +131,14 @@ find_theme() {
 	local kind=$1 dir name want
 	for want in "$PROFILE" win10; do
 		find_theme_for "$kind" "$want" && return 0
-		[[ $want == win10 ]] && break
+		[[ $want == win10 || $PROFILE == macos ]] && break
 	done
-	# our own Windows-style cursors, when installed
+	# our own cursors, when installed: Windows or Mac style
 	if [[ $kind == cursors ]]; then
+		name=undercover-cursors
+		[[ $PROFILE == macos ]] && name=undercover-mac-cursors
 		for dir in "$HOME/.local/share/icons" /usr/share/icons /usr/local/share/icons; do
-			[[ -d $dir/undercover-cursors/cursors ]] && { echo undercover-cursors; return 0; }
+			[[ -d $dir/$name/cursors ]] && { echo "$name"; return 0; }
 		done
 	fi
 	return 1
@@ -200,6 +207,12 @@ shell_pids() {
 		for comm in $UNDERCOVER_NOTIFY_DAEMONS $UNDERCOVER_HIDE_EXTRA; do
 			pgrep -u "$UID" -x "$comm"
 		done
+		# what the last `off` brought back, even before it has drawn anything
+		# again (on right after off)
+		local start
+		[[ -f $STATE/restored ]] && while read -r pid start; do
+			[[ $(proc_start "$pid" 2>/dev/null) == "$start" ]] && echo "$pid"
+		done <"$STATE/restored"
 	} | sort -nu | while read -r pid; do
 		[[ $pid =~ ^[0-9]+$ ]] && ((pid > 1 && pid != $$)) || continue
 		[[ -O /proc/$pid ]] || continue
@@ -298,7 +311,7 @@ show_shell() {
 }
 
 # ---------------------------------------------------------------- our desktop
-# The profile's wallpaper: win10.jpg / win11.jpg when present, else the PNG the
+# The profile's wallpaper: win10.jpg / win11.jpg / macos.jpg when present, else the PNG the
 # package builds from the profile's SVG drawing.
 wallpaper_file() {
 	local dir=$SHARE/wallpaper ext cache
@@ -333,6 +346,7 @@ start_desktop() {
 		UNDERCOVER_WALLPAPER="$(wallpaper_file)"
 		UNDERCOVER_PINNED="$UNDERCOVER_PINNED"
 		UNDERCOVER_TILES="$UNDERCOVER_TILES"
+		UNDERCOVER_WIDGETS="${UNDERCOVER_WIDGETS:-1}"
 		UNDERCOVER_FLOAT="$UNDERCOVER_FLOAT"
 		UNDERCOVER_FLOATED="$STATE/floated"
 		UNDERCOVER_ONE_DESKTOP="$UNDERCOVER_ONE_DESKTOP"
@@ -340,7 +354,12 @@ start_desktop() {
 	)
 	# apps started from the start menu inherit a Windows-like GTK theme
 	[[ -n $gtk ]] && env+=(GTK_THEME="$gtk")
+	[[ -n $(macshell) ]] && env+=(UNDERCOVER_MACSHELL=1)
 	spawn "${qs##*/}" env "${env[@]}" "$qs" -p "$SHELL_DIR"
+	if [[ -n $(macshell) ]]; then
+		macshell_prepare
+		spawn "${qs##*/}" env ${gtk:+GTK_THEME="$gtk"} "$qs" -p "$(macshell)"
+	fi
 }
 
 stop_desktop() {
@@ -355,6 +374,147 @@ stop_desktop() {
 	rm -f "$STATE/ours"
 }
 
+# ---------------------------------------------------------------- MacShell
+# --macos can hand the desktop to MacShell (github.com/0-ss/MacShell, MIT),
+# a fuller macOS Tahoe shell for Quickshell. undercover then does what its
+# installer would do, but only in the running session: the Hyprland part
+# (layer rules, keys) through `hyprctl eval`, undone by off; MacShell's own
+# settings folders are saved first and put back as they were afterwards.
+MACSHELL_DIRS=(macbar macdock macshell macwidgets maclock)
+MACSHELL_CACHE=(macbar macdock macshell macwidgets)
+
+macshell_dir() {
+	local d
+	case $UNDERCOVER_MACSHELL in
+	none | 0 | off) return 1 ;;
+	auto | 1 | on | "")
+		for d in "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/MacShell" \
+			"$SHARE/macshell" "${SHARE%/share/undercover}/build/macshell/MacShell"; do
+			[[ -f $d/shell.qml && -f $d/MacBar.qml ]] && { printf '%s\n' "$d"; return 0; }
+		done
+		return 1
+		;;
+	*)
+		[[ -f $UNDERCOVER_MACSHELL/shell.qml ]] || { say "no MacShell in $UNDERCOVER_MACSHELL"; return 1; }
+		readlink -f -- "$UNDERCOVER_MACSHELL"
+		;;
+	esac
+}
+
+# the MacShell this session runs, if any
+macshell() { [[ -n ${STATE:-} ]] && cat "$STATE/macshell" 2>/dev/null; }
+
+macshell_ipc() { # $@: target function [args]
+	local qs dir
+	qs=$(qs_bin) && dir=$(macshell) && [[ -n $dir ]] || return 1
+	"$qs" -p "$dir" ipc call "$@" >/dev/null 2>&1
+}
+
+# MacShell's keys that the user has not bound yet, as a Lua table
+macshell_binds_lua() {
+	local dir=$1 qs combo key mods mask cmd out="{ binds = {"
+	qs="$(sh_quote "$(qs_bin)") -p $(sh_quote "$dir") ipc call"
+	local -A used=()
+	while read -r mask key; do used["$mask ${key,,}"]=1; done < <(hyprctl binds -j 2>/dev/null | jq -r '.[] | "\(.modmask) \(.key)"')
+	while IFS='|' read -r combo cmd; do
+		mods=${combo% + *}
+		[[ $combo == *" + "* ]] || mods=
+		key=${combo##* + }
+		mask=0
+		[[ $mods == *SHIFT* ]] && ((mask |= 1))
+		[[ $mods == *CTRL* ]] && ((mask |= 4))
+		[[ $mods == *ALT* ]] && ((mask |= 8))
+		[[ $mods == *SUPER* ]] && ((mask |= 64))
+		[[ -n ${used["$mask ${key,,}"]:-} ]] && continue
+		out+=" { $(lua_str "$combo"), $(lua_str "$qs $cmd") },"
+	done <<'KEYS'
+SUPER + Z|settings toggle
+SUPER + V|spotlight clipboard
+SUPER + period|spotlight emoji
+SUPER + Space|spotlight toggle
+ALT + TAB|switcher next
+CTRL + ALT + W|wallpapers toggle
+Print|screenshot region
+KEYS
+	printf '%s } }\n' "$out"
+}
+
+# Save MacShell's settings folders, then point it at our wallpaper.
+macshell_prepare() {
+	local conf=${XDG_CONFIG_HOME:-$HOME/.config} d wp f
+	rm -rf -- "$STATE/macshell-saved"
+	mkdir -p "$STATE/macshell-saved"
+	: >"$STATE/macshell-new"
+	: >"$STATE/macshell-newcache"
+	for d in "${MACSHELL_DIRS[@]}"; do
+		if [[ -e $conf/$d ]]; then
+			cp -a -- "$conf/$d" "$STATE/macshell-saved/$d"
+		else
+			echo "$d" >>"$STATE/macshell-new"
+		fi
+	done
+	# its caches: the ones it creates go again
+	for d in "${MACSHELL_CACHE[@]}"; do
+		[[ -e ${XDG_CACHE_HOME:-$HOME/.cache}/$d ]] || echo "$d" >>"$STATE/macshell-newcache"
+	done
+	# the clipboard watchers that run already (MacShell starts its own)
+	pgrep -u "$UID" -f 'wl-paste .*--watch' >"$STATE/macshell-watchers"
+	# the Liquid Glass refracts the wallpaper our shell draws; the picker
+	# hands a new one to `undercover wallpaper`; the Apple logo, not Arch's
+	wp=$(wallpaper_file)
+	for d in macdock macbar; do
+		f=$conf/$d/settings.json
+		mkdir -p "$conf/$d"
+		[[ -s $f ]] && jq -e . "$f" >/dev/null 2>&1 || echo '{}' >"$f"
+		jq --arg p "$wp" --arg c "$(sh_quote "$SELF") wallpaper {}" --arg d "$d" \
+			'.wallpaperPath = $p | if $d == "macbar" then .wallpaperCmd = $c | .barLogoMode = "apple" else . end' \
+			"$f" >"$f.uc" && mv -f -- "$f.uc" "$f"
+	done
+}
+
+# Undo what MacShell left in the session, then its settings folders.
+macshell_restore() {
+	local conf=${XDG_CONFIG_HOME:-$HOME/.config} d pid addr prop
+	[[ -f $STATE/macshell ]] || return 0
+	# the clipboard watchers it started
+	local -A before=()
+	while read -r pid; do before[$pid]=1; done <"$STATE/macshell-watchers" 2>/dev/null
+	for pid in $(pgrep -u "$UID" -f 'wl-paste .*--watch'); do
+		[[ -n ${before[$pid]:-} ]] || kill "$pid" 2>/dev/null
+	done
+	# its title bars set the border, corners and animation of each window
+	if [[ $(mode) == lua ]]; then
+		while read -r addr; do
+			for prop in border_size rounding no_anim; do
+				hyprctl dispatch "hl.dsp.window.set_prop({ prop = \"$prop\", value = \"unset\", window = \"address:$addr\" })" >/dev/null 2>&1
+			done
+		done < <(hyprctl clients -j 2>/dev/null | jq -r '.[].address')
+	fi
+	# the windows it minimized come back to the workspace in front
+	local ws
+	ws=$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // 1')
+	hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.workspace.name == "special:minimized") | .address' |
+		while read -r addr; do
+			dispatch "hl.dsp.window.move({ workspace = $ws, follow = false, window = \"address:$addr\" })" \
+				"movetoworkspacesilent $ws,address:$addr"
+		done
+	# its settings folders, as they were
+	for d in "${MACSHELL_DIRS[@]}"; do
+		[[ -n $d ]] || continue
+		if [[ -e $STATE/macshell-saved/$d ]]; then
+			rm -rf -- "${conf:?}/$d"
+			mv -- "$STATE/macshell-saved/$d" "$conf/$d"
+		elif grep -qx -- "$d" "$STATE/macshell-new" 2>/dev/null; then
+			rm -rf -- "${conf:?}/$d"
+		fi
+	done
+	while read -r d; do
+		[[ -n $d ]] && rm -rf -- "${XDG_CACHE_HOME:-$HOME/.cache}/$d"
+	done <"$STATE/macshell-newcache" 2>/dev/null
+	rm -rf -- "$STATE/macshell-saved" "$STATE/macshell-new" "$STATE/macshell-newcache" \
+		"$STATE/macshell-watchers" "$STATE/macshell"
+}
+
 # ---------------------------------------------------------------- Hyprland
 hypr_on() {
 	local code start_cmd start_key=false
@@ -367,6 +527,11 @@ hypr_on() {
 		code=${code//@START_CMD@/$(lua_str "$start_cmd")}
 		code=${code//@WSRULE@/$(wsrule_lua)}
 		code=${code//@PROFILE@/$(lua_str "$PROFILE")}
+		if [[ -n $(macshell) ]]; then
+			code=${code//@MACSHELL@/$(macshell_binds_lua "$(macshell)")}
+		else
+			code=${code//@MACSHELL@/nil}
+		fi
 		hypr_eval "$code"
 		;;
 	legacy)
@@ -379,11 +544,16 @@ hypr_on() {
 }
 
 # A hyprlang keyword list and the profile's additions to it ($1: on|titlebars).
+# A profile file with its own title bar buttons replaces the Windows ones.
 legacy_lines() {
-	local f
-	for f in "$SHARE/hypr/$1.legacy" "$SHARE/hypr/$1-$PROFILE.legacy"; do
-		[[ -r $f ]] && grep -v '^\s*\(#\|$\)' "$f"
-	done
+	local base=$SHARE/hypr/$1.legacy extra=$SHARE/hypr/$1-$PROFILE.legacy
+	if [[ -r $extra ]] && grep -q hyprbars-button "$extra"; then
+		grep -v '^\s*\(#\|$\)' "$base" | grep -v hyprbars-button
+	else
+		grep -v '^\s*\(#\|$\)' "$base"
+	fi
+	[[ -r $extra ]] && grep -v '^\s*\(#\|$\)' "$extra"
+	return 0
 }
 
 # The user's workspace rule for all workspaces (selector ""), as a Lua table.
@@ -559,6 +729,12 @@ cmd_on() {
 	rm -f "$STATE/floated" "$STATE/gathered"
 	echo "$PROFILE" >"$STATE/profile"
 	hypr_mode >"$STATE/mode"
+	rm -f "$STATE/macshell"
+	# MacShell needs a Lua-configured Hyprland (it dispatches Lua)
+	if [[ $PROFILE == macos && $(mode) == lua ]]; then
+		local ms
+		ms=$(macshell_dir) && { echo "$ms" >"$STATE/macshell"; say "macOS by MacShell: $ms"; }
+	fi
 	hide_shell
 	# loading a plugin reloads the Hyprland config: do it before our changes
 	titlebars_on
@@ -582,6 +758,7 @@ cmd_off() {
 # (with keep-shell: the user's own shell stays hidden then).
 undo() {
 	stop_desktop
+	macshell_restore
 	restore_minimized
 	ungather_windows
 	retile_windows
@@ -617,20 +794,25 @@ $PROG $VERSION: make Hyprland look like Windows, and back again
 
 usage: $PROG --PROFILE [on|off|toggle]
        $PROG [off]      (while it is on: switch it off, no profile needed)
-       $PROG status|start-menu|search|action-center
+       $PROG status|start-menu|search|action-center|launchpad
+       $PROG wallpaper FILE
 
 profiles:
   --win10          Windows 10 (dark taskbar, tiles in the start menu)
   --win11          Windows 11 (centred taskbar, light theme, rounded corners)
+  --macos          macOS (menu bar, Dock, traffic lights, Spotlight); drawn by
+                   MacShell when it is installed (UNDERCOVER_MACSHELL)
 
 commands:
   on               switch the disguise on (switches over from another profile)
   off              switch it off and bring the normal desktop back
   toggle           on or off (the default when only a profile is given)
   status           print "on (PROFILE)" or "off"
-  start-menu       open or close the start menu
-  search           open the search
+  start-menu       open or close the start menu (Spotlight on macOS)
+  search           open the search (Spotlight on macOS)
+  launchpad        open or close Launchpad (macOS)
   action-center    open or close the Action Center / notification centre
+  wallpaper FILE   show another wallpaper until off
   help             show this text
 
 Settings: $CONFIG_FILE (see /usr/share/doc/undercover/undercover.conf.example)
@@ -639,9 +821,10 @@ EOF
 
 PROFILE=
 CMD=
+ARG=
 for arg in "$@"; do
 	case $arg in
-	--win10 | --win11 | --profile=*)
+	--win10 | --win11 | --macos | --profile=*)
 		p=${arg#--}
 		p=${p#profile=}
 		[[ " ${PROFILES[*]} " == *" $p "* ]] || die "unknown profile: $p (there are: ${PROFILES[*]})"
@@ -652,6 +835,10 @@ for arg in "$@"; do
 	-V | --version | version) echo "$PROG $VERSION"; exit 0 ;;
 	-*) say "unknown option: $arg"; usage >&2; exit 2 ;;
 	*)
+		if [[ $CMD == wallpaper && -z $ARG ]]; then
+			ARG=$arg
+			continue
+		fi
 		[[ -z $CMD ]] || die "one command at a time (got '$CMD' and '$arg')"
 		CMD=$arg
 		;;
@@ -679,8 +866,14 @@ toggle) need_profile toggle; cmd_toggle ;;
 on) need_profile on; cmd_on ;;
 off) need_profile off; cmd_off ;;
 status) cmd_status ;;
-start-menu) cmd_ipc toggleStart ;;
-search) cmd_ipc openSearch ;;
+start-menu | search | launchpad) [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && need_session ;;&
+start-menu) macshell_ipc spotlight toggle || cmd_ipc toggleStart ;;
+search) macshell_ipc spotlight toggle || cmd_ipc openSearch ;;
+launchpad) macshell_ipc spotlight apps || cmd_ipc toggleLaunchpad ;;
+wallpaper)
+	[[ -r ${ARG:-} ]] || die "usage: $PROG wallpaper FILE"
+	cmd_ipc setWallpaper "$(readlink -f -- "$ARG")"
+	;;
 action-center) cmd_ipc toggleActionCenter ;;
 *) say "unknown command: $CMD"; usage >&2; exit 2 ;;
 esac

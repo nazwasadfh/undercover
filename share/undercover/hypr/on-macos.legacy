@@ -1,0 +1,11 @@
+# undercover: the macOS additions to on.legacy (applied after it).
+general:col.active_border rgba(00000038)
+general:col.inactive_border rgba(00000024)
+decoration:rounding 10
+decoration:blur:enabled true
+decoration:blur:size 20
+decoration:blur:passes 3
+decoration:blur:popups true
+decoration:shadow:range 40
+decoration:shadow:offset 0 12
+decoration:shadow:color rgba(00000052)

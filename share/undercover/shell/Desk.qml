@@ -14,13 +14,18 @@ Singleton {
 
 	// ------------------------------------------------------------- flyouts
 	// "", "start", "search", "action", "calendar", "volume", "network",
-	// "battery", "tray", "taskview", "quick" (Windows 11 Quick Settings)
+	// "battery", "tray", "taskview", "quick" (Windows 11 Quick Settings);
+	// macOS: "spotlight", "launchpad", "control", "action" (Notification
+	// Center), "menu" (a menu of the menu bar, named by menuName), "dock"
+	// (a Dock icon's menu)
 	property string popup: ""
 	property string popupScreen: ""
 	property string searchText: ""
 	property bool startExpanded: false
 	property bool startLetters: false
 	property string startMenu: "" // "", "power", "user"
+	property string menuName: "" // macOS: the open menu of the menu bar
+	property var dockMenuItem: null // macOS: the Dock icon whose menu is open
 
 	function open(name, screenName) {
 		root.popupScreen = screenName || root.popupScreen || (Hyprland.focusedMonitor?.name ?? "");
@@ -117,6 +122,103 @@ Singleton {
 	// Windows 11 start menu: up to 18 pinned apps.
 	readonly property var startPinned: root.resolveList(Theme.tiles, [["WebBrowser"], ["Email"], ["Calendar"], ["Office", "WordProcessor"], ["Spreadsheet"], ["FileManager"], ["Settings"], ["TerminalEmulator"], ["TextEditor"], ["Calculator"], ["Music", "Audio"], ["Video", "AudioVideo"], ["Viewer", "Graphics"], ["Photography"], ["InstantMessaging", "Chat"], ["Development", "IDE"], ["Game"], ["System", "Monitor"]]).slice(0, 18)
 
+	// The macOS Dock: Finder first, then the apps a new Mac keeps there.
+	readonly property var dockPinned: root.resolveList(Theme.pinned, [["FileManager"], ["WebBrowser"], ["Email"], ["InstantMessaging", "Chat"], ["Calendar"], ["Music", "Audio"], ["Viewer", "Graphics", "Photography"], ["TextEditor"], ["TerminalEmulator"], ["Settings"]])
+
+	// Dock entries: the pinned apps, then the other running ones.
+	readonly property var dockItems: {
+		const tops = ToplevelManager.toplevels.values;
+		const items = [];
+		for (const e of root.dockPinned)
+			items.push({ entry: e, appId: e.id, windows: [], pinned: true });
+		for (const t of tops) {
+			if (!t.appId && !t.title)
+				continue;
+			const e = DesktopEntries.heuristicLookup(t.appId);
+			let item = items.find(i => (e && i.entry === e) || (!e && i.appId === t.appId));
+			if (!item) {
+				item = { entry: e, appId: t.appId, windows: [], pinned: false };
+				items.push(item);
+			}
+			item.windows.push(t);
+		}
+		return items;
+	}
+
+	// The minimized windows, shown next to the Trash.
+	readonly property var minimizedWindows: {
+		const out = [];
+		for (const h of Hyprland.toplevels.values)
+			if (h.workspace?.name === root.minimizedWorkspace && h.wayland)
+				out.push(h.wayland);
+		return out;
+	}
+
+	// The name of the app in front, shown in bold in the menu bar.
+	readonly property var activeToplevel: ToplevelManager.activeToplevel
+	readonly property string activeAppName: {
+		const t = root.activeToplevel;
+		if (!t || !t.activated)
+			return "Finder";
+		const e = DesktopEntries.heuristicLookup(t.appId);
+		if (e && e.name)
+			return e.name;
+		const id = (t.appId || t.title || "Finder").split(".").pop();
+		return id.charAt(0).toUpperCase() + id.slice(1);
+	}
+
+	// A click on a Dock icon: bring the app forward (its minimized windows
+	// too), or start it.
+	function dockClick(item) {
+		const wins = item.windows;
+		if (!wins.length) {
+			if (item.entry)
+				item.entry.execute();
+			root.closeAll();
+			return false;
+		}
+		const shown = wins.filter(w => !root.isMinimized(w));
+		if (!shown.length) {
+			for (const w of wins)
+				root.restore(w);
+		} else {
+			const front = shown.find(w => w.activated) ?? shown[shown.length - 1];
+			root.focusWindow(front);
+		}
+		root.closeAll();
+		return true;
+	}
+
+	function quitApp(item) {
+		for (const w of item.windows)
+			w.close();
+		root.closeAll();
+	}
+
+	function closeActive() {
+		root.dispatch("hl.dsp.window.close()", "killactive");
+	}
+	function minimizeActive() {
+		if (root.activeToplevel)
+			root.minimize(root.activeToplevel);
+	}
+	function zoomActive() {
+		root.dispatch('hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })', "fullscreen 1");
+	}
+	// Send a key combination to the window in front (the Edit menu).
+	function sendShortcut(mods, key) {
+		const h = root.hyprOf(root.activeToplevel);
+		if (!h)
+			return;
+		const a = root.addressOf(h);
+		root.dispatch(`hl.dsp.send_shortcut({ mods = "${mods}", key = "${key}", window = "address:${a}" })`,
+			`sendshortcut ${mods}, ${key}, address:${a}`);
+	}
+
+	function fullscreenActive() {
+		root.dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })', "fullscreen 0");
+	}
+
 	// Search: the best matches among the apps.
 	function searchApps(text, limit) {
 		const q = (text || "").trim().toLowerCase();
@@ -143,7 +245,7 @@ Singleton {
 	}
 
 	function webSearch(text) {
-		root.run(["xdg-open", "https://www.bing.com/search?q=" + encodeURIComponent(text.trim())]);
+		root.run(["xdg-open", (Theme.macos ? "https://www.google.com/search?q=" : "https://www.bing.com/search?q=") + encodeURIComponent(text.trim())]);
 		root.closeAll();
 	}
 
@@ -402,10 +504,13 @@ Singleton {
 	property var toasts: []
 	property int unread: 0
 
-	property alias notifications: server.trackedNotifications
+	// none with MacShell, which has its own notification server
+	readonly property var notifications: notifier.item ? notifier.item.trackedNotifications : ({ values: [] })
 
-	NotificationServer {
-		id: server
+	LazyLoader {
+		id: notifier
+		active: !Theme.macshell
+		NotificationServer {
 		keepOnReload: false
 		bodySupported: true
 		bodyMarkupSupported: true
@@ -420,6 +525,7 @@ Singleton {
 			if (!root.focusAssist || n.urgency === NotificationUrgency.Critical)
 				root.toasts = root.toasts.concat([n]);
 		}
+		}
 	}
 
 	function dropToast(n) {
@@ -427,7 +533,7 @@ Singleton {
 	}
 
 	function clearNotifications() {
-		for (const n of server.trackedNotifications.values.slice())
+		for (const n of root.notifications.values.slice())
 			n.dismiss();
 		root.toasts = [];
 	}
@@ -437,11 +543,22 @@ Singleton {
 	// ------------------------------------------------------------- IPC
 	IpcHandler {
 		target: "undercover"
+		// `undercover wallpaper FILE` (MacShell's wallpaper picker calls it too)
+		function setWallpaper(path: string): void {
+			Theme.wallpaper = path;
+		}
 		function toggleStart(): void {
-			root.toggle("start", Hyprland.focusedMonitor?.name ?? "");
+			root.toggle(Theme.macos ? "spotlight" : "start", Hyprland.focusedMonitor?.name ?? "");
 		}
 		function openSearch(): void {
-			root.open("search", Hyprland.focusedMonitor?.name ?? "");
+			root.open(Theme.macos ? "spotlight" : "search", Hyprland.focusedMonitor?.name ?? "");
+		}
+		function toggleLaunchpad(): void {
+			root.toggle("launchpad", Hyprland.focusedMonitor?.name ?? "");
+		}
+		function menu(name: string, screen: string): void {
+			root.menuName = name;
+			root.open("menu", screen);
 		}
 		function toggleActionCenter(): void {
 			root.toggle("action", Hyprland.focusedMonitor?.name ?? "");
@@ -467,7 +584,7 @@ Singleton {
 			root.uacPreview = !root.uacPreview;
 		}
 		function search(text: string, screen: string): void {
-			root.open("search", screen);
+			root.open(Theme.macos ? "spotlight" : "search", screen);
 			root.searchText = text;
 		}
 	}

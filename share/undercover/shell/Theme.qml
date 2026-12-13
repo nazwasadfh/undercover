@@ -3,14 +3,59 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Windows 10 (20H2, dark "Windows mode", default blue accent) look, and the
-// Windows 11 (23H2, light mode) one in the f* properties ("Fluent").
+// Windows 10 (20H2, dark "Windows mode", default blue accent) look, the
+// Windows 11 (23H2, light mode) one in the f* properties ("Fluent"), and the
+// macOS (Tahoe, light mode) one in the m* properties.
 Singleton {
 	id: root
 
-	// win10 or win11, from `undercover --win10 / --win11`
+	// win10, win11 or macos, from `undercover --win10 / --win11 / --macos`
 	readonly property string profile: Quickshell.env("UNDERCOVER_PROFILE") || "win10"
 	readonly property bool win11: root.profile === "win11"
+	readonly property bool macos: root.profile === "macos"
+	// macOS drawn by MacShell: this shell keeps only the wallpaper and the
+	// password prompt
+	readonly property bool macshell: root.macos && Quickshell.env("UNDERCOVER_MACSHELL") === "1"
+
+	// macOS Tahoe, light mode (Liquid Glass)
+	readonly property color mAccent: "#0a84ff"
+	readonly property color mAccentPress: "#0062cc"
+	readonly property color mText: "#1d1d1f"
+	readonly property color mTextDim: "#6e6e73"
+	readonly property color mTextFaint: "#a1a1a6"
+	readonly property color mMenu: "#c7f4f4f6" // menus and popovers, blurred by Hyprland
+	readonly property color mMenuStroke: "#26000000"
+	readonly property color mHighlight: "#0a84ff" // the selected menu item
+	readonly property color mSeparator: "#1a000000"
+	readonly property color mGlass: "#b3f2f2f5" // Control Center, notifications
+	readonly property color mGlassEdge: "#2e000000" // the hairline outside the rim
+	readonly property color mModule: "#73ffffff" // a control inside Control Center
+	readonly property color mModuleStroke: "#14000000"
+	readonly property color mDock: "#40f5f5f7"
+	readonly property color mDockStroke: "#4dffffff"
+	readonly property color mWidget: "#a6f6f6f8" // a desktop widget
+	// the menu bar has no background: its text is white over a dark wallpaper
+	// and black over a light one (Wallpaper.qml measures the top of it)
+	property bool mBarOnDark: true
+	readonly property color mBarText: root.mBarOnDark ? "#ffffff" : "#1d1d1f"
+	readonly property string mBarIcon: root.mBarOnDark ? "-w" : ""
+	readonly property bool mWidgets: Quickshell.env("UNDERCOVER_WIDGETS") !== "0"
+	readonly property int mMenuBarHeight: 25
+	readonly property int mDockIcon: 54
+	readonly property string mFont: {
+		const have = Qt.fontFamilies();
+		for (const f of ["SF Pro Text", "SF Pro", "SF Pro Display", ".AppleSystemUIFont", "Inter", "Inter Variable", "Helvetica Neue", "Helvetica", "Nimbus Sans", "Cantarell", "Open Sans", "Noto Sans", "DejaVu Sans"])
+			if (have.indexOf(f) !== -1)
+				return f;
+		return "sans-serif";
+	}
+	readonly property string mFontDisplay: {
+		const have = Qt.fontFamilies();
+		for (const f of ["SF Pro Display", "SF Pro", "Inter Display", "Inter"])
+			if (have.indexOf(f) !== -1)
+				return f;
+		return root.mFont;
+	}
 
 	// colours
 	readonly property color accent: "#0078d7"
@@ -99,7 +144,8 @@ Singleton {
 
 	// settings passed by the undercover script
 	readonly property string bin: Quickshell.env("UNDERCOVER_BIN") || "undercover"
-	readonly property string wallpaper: Quickshell.env("UNDERCOVER_WALLPAPER") || ""
+	// `undercover wallpaper FILE` changes it while on
+	property string wallpaper: Quickshell.env("UNDERCOVER_WALLPAPER") || ""
 	readonly property string screenFilter: Quickshell.env("UNDERCOVER_SCREEN") || ""
 	readonly property string pinned: Quickshell.env("UNDERCOVER_PINNED") || ""
 	readonly property string tiles: Quickshell.env("UNDERCOVER_TILES") || ""
@@ -107,7 +153,7 @@ Singleton {
 
 	// dark: the dark glyphs drawn for light backgrounds (Windows 11)
 	function icon(name, dark) {
-		const dir = dark && !name.startsWith("w11-") ? "icons/dark/" : "icons/";
+		const dir = dark && !name.startsWith("w11-") && !name.startsWith("m-") ? "icons/dark/" : "icons/";
 		return Qt.resolvedUrl(dir + name + ".svg");
 	}
 

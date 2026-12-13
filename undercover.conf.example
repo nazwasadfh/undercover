@@ -13,18 +13,28 @@
 # Own wallpaper instead of the profile's built-in one (for every profile).
 #UNDERCOVER_WALLPAPER="$HOME/Pictures/win10.jpg"
 
-# Themes: "auto" picks an installed theme named like the profile's Windows:
-# Windows-11, Win11 or Fluent for --win11, then Windows-10, Win10 or We10X
-# (cursors fall back to the bundled undercover-cursors); "none" turns it off;
-# any other value is a theme name.
+# Themes: "auto" picks an installed theme named like the profile's system:
+# Windows-11, Win11 or Fluent for --win11, then Windows-10, Win10 or We10X;
+# WhiteSur, McMojave, macOS, Sonoma, Ventura... for --macos (cursors fall back
+# to the bundled undercover-cursors / undercover-mac-cursors); "none" turns
+# it off; any other value is a theme name.
 # The GTK theme applies to apps started from the start menu only.
 #UNDERCOVER_GTK_THEME=auto
 #UNDERCOVER_CURSOR_THEME=auto
 
-# 1: a tap on the Windows key opens the start menu.
+# macOS: who draws the desktop. auto: MacShell when it is found
+# (~/.config/quickshell/MacShell, or the copy in the package); a path: that
+# MacShell folder; none: undercover's own macOS desktop.
+#UNDERCOVER_MACSHELL=auto
+
+# 0: no desktop widgets in undercover's own macOS desktop.
+#UNDERCOVER_WIDGETS=1
+
+# 1: a tap on the Windows key opens the start menu (Spotlight on macOS).
 #UNDERCOVER_START_KEY=1
 
-# 1: light Windows title bars with minimize / maximize / close
+# 1: light Windows title bars with minimize / maximize / close (the traffic
+# lights on macOS)
 # (needs the hyprbars plugin: hyprpm add https://github.com/hyprwm/hyprland-plugins).
 #UNDERCOVER_TITLEBARS=1
 # Path to hyprbars.so, when it is not in the usual hyprpm places.

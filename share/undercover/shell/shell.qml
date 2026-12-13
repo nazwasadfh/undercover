@@ -4,8 +4,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 
-// undercover: a Windows 10 or Windows 11 desktop for Hyprland
-// ($UNDERCOVER_PROFILE, set by `undercover --win10 / --win11`).
+// undercover: a Windows 10, Windows 11 or macOS desktop for Hyprland
+// ($UNDERCOVER_PROFILE, set by `undercover --win10 / --win11 / --macos`).
 ShellRoot {
 	id: shell
 	readonly property var screens: Quickshell.screens.filter(s => !Theme.screenFilter || s.name === Theme.screenFilter)
@@ -14,7 +14,7 @@ ShellRoot {
 
 	// Windows 10
 	Variants {
-		model: Theme.win11 ? [] : shell.screens
+		model: Theme.win11 || Theme.macos ? [] : shell.screens
 		delegate: Scope {
 			id: win10
 			required property var modelData
@@ -79,7 +79,62 @@ ShellRoot {
 		}
 	}
 
-	UacDialog {
-		screens: shell.screens
+	// macOS, with MacShell (github.com/0-ss/MacShell) drawing the desktop:
+	// only the wallpaper is ours
+	Variants {
+		model: Theme.macshell ? shell.screens : []
+		delegate: Wallpaper {}
+	}
+
+	// macOS, our own
+	Variants {
+		model: Theme.macos && !Theme.macshell ? shell.screens : []
+		delegate: Scope {
+			id: mac
+			required property var modelData
+
+			Wallpaper {
+				modelData: mac.modelData
+			}
+			MacMenuBar {
+				id: menubar
+				modelData: mac.modelData
+			}
+			MacDock {
+				bar: menubar
+			}
+			MacSpotlight {
+				bar: menubar
+			}
+			MacLaunchpad {
+				bar: menubar
+			}
+			MacControlCenter {
+				bar: menubar
+			}
+			MacNotificationCenter {
+				bar: menubar
+			}
+			MacToasts {
+				bar: menubar
+			}
+			MacAbout {
+				bar: menubar
+			}
+		}
+	}
+
+	// the password prompts
+	LazyLoader {
+		active: !Theme.macos
+		UacDialog {
+			screens: shell.screens
+		}
+	}
+	LazyLoader {
+		active: Theme.macos
+		MacAuth {
+			screens: shell.screens
+		}
 	}
 }

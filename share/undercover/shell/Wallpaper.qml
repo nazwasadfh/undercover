@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-// Desktop background with the Recycle Bin icon.
+// Desktop background, with the Recycle Bin icon on Windows and the widgets
+// on macOS.
 PanelWindow {
 	id: root
 	required property var modelData
@@ -20,6 +21,7 @@ PanelWindow {
 	color: "#0a3a7a"
 
 	Image {
+		id: picture
 		anchors.fill: parent
 		source: Theme.wallpaper ? "file://" + Theme.wallpaper : ""
 		fillMode: Image.PreserveAspectCrop
@@ -33,10 +35,44 @@ PanelWindow {
 		onClicked: Desk.closeAll()
 	}
 
-	// Recycle Bin
+	// macOS: how light is the top of the wallpaper, under the menu bar
+	Canvas {
+		id: probe
+		readonly property string src: Theme.wallpaper ? "file://" + Theme.wallpaper : ""
+		visible: Theme.macos && probe.src !== ""
+		z: -1
+		width: 48
+		height: 48
+		renderTarget: Canvas.Image
+		renderStrategy: Canvas.Immediate
+		onSrcChanged: if (probe.src) probe.loadImage(probe.src)
+		Component.onCompleted: if (probe.src) probe.loadImage(probe.src)
+		onImageLoaded: probe.requestPaint()
+		onPaint: {
+			if (!probe.isImageLoaded(probe.src))
+				return;
+			const ctx = probe.getContext("2d");
+			ctx.drawImage(probe.src, 0, 0, 48, 48);
+			const d = ctx.getImageData(0, 0, 48, 2).data;
+			let sum = 0;
+			for (let i = 0; i < d.length; i += 4)
+				sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+			Theme.mBarOnDark = sum / (d.length / 4) < 0.62;
+		}
+	}
+
+	MacWidgets {
+		visible: Theme.macos && !Theme.macshell && Theme.mWidgets
+		backdrop: picture
+		x: 22
+		y: Theme.mMenuBarHeight + 16
+	}
+
+	// Recycle Bin (Windows only: a Mac keeps its Trash in the Dock)
 	Rectangle {
 		id: bin
 		property bool selected: false
+		visible: !Theme.macos
 		x: 6
 		y: 6
 		width: 76
