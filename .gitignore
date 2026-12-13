@@ -1,0 +1,5 @@
+share/undercover/wallpaper/undercover.png
+pkg/
+src/
+*.pkg.tar.*
+build/

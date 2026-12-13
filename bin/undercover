@@ -1,0 +1,545 @@
+#!/usr/bin/env bash
+# undercover: make a Hyprland session look like Windows 10, and back again.
+#
+# Nothing in the user's configuration is edited. Everything is applied to the
+# running session (hyprctl, a Quickshell desktop from /usr/share/undercover)
+# and undone by `undercover off`. Works the same on systemd and non-systemd
+# systems (Arch, Artix/dinit, ...): no service manager is ever called.
+
+set -uo pipefail
+
+VERSION=0.2.0
+PROG=${0##*/}
+
+SELF=$(readlink -f -- "${BASH_SOURCE[0]}")
+if [[ -n ${UNDERCOVER_SHARE:-} ]]; then
+	SHARE=$UNDERCOVER_SHARE
+elif [[ -d ${SELF%/bin/*}/share/undercover ]]; then
+	SHARE=${SELF%/bin/*}/share/undercover
+else
+	SHARE=/usr/share/undercover
+fi
+SHELL_DIR=$SHARE/shell
+
+CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/undercover/undercover.conf
+
+# ---------------------------------------------------------------- settings
+# Defaults; any of them can be set in $CONFIG_FILE (a shell file) or the env.
+: "${UNDERCOVER_KEEP:=hyprlock wvkbd-mobintl squeekboard}"
+: "${UNDERCOVER_HIDE_EXTRA:=}"
+: "${UNDERCOVER_NOTIFY_DAEMONS:=mako dunst swaync fnott}"
+: "${UNDERCOVER_WALLPAPER:=}"
+: "${UNDERCOVER_GTK_THEME:=auto}"
+: "${UNDERCOVER_CURSOR_THEME:=auto}"
+: "${UNDERCOVER_START_KEY:=1}"
+: "${UNDERCOVER_TITLEBARS:=1}"
+: "${UNDERCOVER_FLOAT:=1}"
+: "${UNDERCOVER_HYPRBARS:=}"
+: "${UNDERCOVER_PINNED:=}"
+: "${UNDERCOVER_TILES:=}"
+# shellcheck source=/dev/null
+[[ -r $CONFIG_FILE ]] && . "$CONFIG_FILE"
+
+SUPERVISORS='^(systemd|dinit|runsv|runsvdir|s6-supervise|supervise-daemon|openrc-init|launchd)$'
+MIN_WS=special:uc_min
+
+# ---------------------------------------------------------------- helpers
+die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+say() { printf '%s: %s\n' "$PROG" "$*" >&2; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+need_session() {
+	[[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] ||
+		die "not inside a Hyprland session (HYPRLAND_INSTANCE_SIGNATURE is not set)"
+	have hyprctl || die "hyprctl not found"
+	RUNTIME=${XDG_RUNTIME_DIR:-/tmp/undercover-$UID}
+	STATE=$RUNTIME/undercover/$HYPRLAND_INSTANCE_SIGNATURE
+}
+
+is_active() { [[ -f $STATE/active ]]; }
+
+qs_bin() { command -v qs || command -v quickshell; }
+
+# Lua config (Hyprland >= 0.55) or the classic hyprlang config.
+hypr_mode() {
+	local out
+	out=$(hyprctl eval 'local _ = 1' 2>&1)
+	if [[ $out == ok* ]]; then echo lua; else echo legacy; fi
+}
+mode() { cat "$STATE/mode" 2>/dev/null; }
+
+# Quote a string as a Lua string literal.
+lua_str() {
+	local s=$1
+	s=${s//\\/\\\\}
+	s=${s//\"/\\\"}
+	s=${s//$'\n'/\\n}
+	printf '"%s"' "$s"
+}
+
+# Quote a path for sh -c.
+sh_quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
+
+# A Hyprland dispatcher in both config dialects.
+dispatch() { # $1: Lua dispatcher expression, $2: hyprlang dispatcher line
+	if [[ $(mode) == lua ]]; then
+		hyprctl dispatch "$1" >/dev/null
+	else
+		# shellcheck disable=SC2086
+		hyprctl dispatch $2 >/dev/null
+	fi
+}
+
+# Run Lua in Hyprland; complain if it fails.
+hypr_eval() {
+	local out
+	# a leading newline: code that starts with a "--" comment would be read as flags
+	out=$(hyprctl eval $'\n'"$1" 2>&1)
+	[[ $out == ok* ]] || say "hyprland: $out"
+}
+
+# The installed font closest to Segoe UI.
+ui_font() {
+	local f
+	for f in "Segoe UI" "Selawik" "Open Sans" "Noto Sans" "DejaVu Sans"; do
+		fc-list -q "$f" 2>/dev/null && { echo "$f"; return; }
+	done
+	echo "Sans"
+}
+
+# Find an installed theme of a given kind whose name looks like Windows 10.
+# $1: themes|cursors
+find_theme() {
+	local kind=$1 dir name
+	local -a dirs=("$HOME/.local/share/themes" "$HOME/.themes" /usr/share/themes)
+	[[ $kind == cursors ]] && dirs=("$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons)
+	for dir in "${dirs[@]}"; do
+		[[ -d $dir ]] || continue
+		for name in "$dir"/*; do
+			[[ -d $name ]] || continue
+			case ${name##*/} in
+			[Ww]indows-10* | [Ww]indows10* | [Ww]in10* | We10X* | Win-10*) ;;
+			*) continue ;;
+			esac
+			case $kind in
+			themes) [[ -d $name/gtk-3.0 ]] || continue ;;
+			cursors) [[ -d $name/cursors || -f $name/manifest.hl ]] || continue ;;
+			esac
+			printf '%s\n' "${name##*/}"
+			return 0
+		done
+	done
+	# our own Windows-style cursors, when installed
+	if [[ $kind == cursors ]]; then
+		for dir in "$HOME/.local/share/icons" /usr/share/icons /usr/local/share/icons; do
+			[[ -d $dir/undercover-cursors/cursors ]] && { echo undercover-cursors; return 0; }
+		done
+	fi
+	return 1
+}
+
+resolve_theme() { # $1: setting value, $2: kind
+	case $1 in
+	auto) find_theme "$2" || true ;;
+	none | '') ;;
+	*) printf '%s\n' "$1" ;;
+	esac
+}
+
+# Start a detached process of ours and record its pid.
+spawn() { # $1: name (its comm), rest: command
+	local name=$1
+	shift
+	setsid "$@" >>"$STATE/log" 2>&1 </dev/null &
+	printf '%s %s\n' "$!" "$name" >>"$STATE/ours"
+}
+
+wait_gone() { # $@: pids; TERM, then KILL after ~3 s
+	local pid i
+	kill -TERM "$@" 2>/dev/null
+	for ((i = 0; i < 30; i++)); do
+		for pid in "$@"; do
+			kill -0 "$pid" 2>/dev/null && break
+			pid=
+		done
+		[[ -z $pid ]] && return 0
+		sleep 0.1
+	done
+	kill -KILL "$@" 2>/dev/null
+	sleep 0.2
+}
+
+# ---------------------------------------------------------------- the user's shell
+# Processes to hide: everything that draws a layer surface (bar, wallpaper,
+# panels, Quickshell, ...) and the notification daemons, minus UNDERCOVER_KEEP
+# and anything that a service manager supervises (it could restart it).
+shell_pids() {
+	local pid comm supervisor
+	{
+		hyprctl layers -j 2>/dev/null |
+			jq -r '.. | objects | select(has("namespace") and has("pid")) | .pid'
+		for comm in $UNDERCOVER_NOTIFY_DAEMONS $UNDERCOVER_HIDE_EXTRA; do
+			pgrep -u "$UID" -x "$comm"
+		done
+	} | sort -nu | while read -r pid; do
+		[[ $pid =~ ^[0-9]+$ ]] && ((pid > 1 && pid != $$)) || continue
+		[[ -O /proc/$pid ]] || continue
+		comm=$(<"/proc/$pid/comm") || continue
+		[[ $comm == Hyprland || $comm == hyprland ]] && continue
+		[[ " $UNDERCOVER_KEEP " == *" $comm "* ]] && continue
+		if supervisor=$(supervised_by "$pid"); then
+			say "leaving $comm ($pid) alone: it is a service of $supervisor"
+			continue
+		fi
+		echo "$pid"
+	done
+}
+
+# Start time of a process (field 22 of /proc/PID/stat), to tell reused pids apart.
+proc_start() {
+	local stat
+	stat=$(<"/proc/$1/stat") 2>/dev/null || return 1
+	stat=${stat##*) }
+	awk '{print $20}' <<<"$stat"
+}
+
+# Prints the service manager that runs $1 as a service, or fails if none does.
+# A parent that is a service manager is not enough: orphans are adopted by the
+# systemd user manager (a subreaper) or by init (dinit/runit on Artix), and the
+# shell restored by `undercover off` is such an orphan.
+supervised_by() {
+	local pid=$1 parent pcomm start cg
+	start=$(proc_start "$pid")
+	if [[ -f $STATE/restored ]] && grep -qx "$pid $start" "$STATE/restored"; then
+		return 1 # we started it ourselves
+	fi
+	parent=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null | awk '{print $2}')
+	[[ -n $parent ]] || return 1
+	((parent == 1)) && return 1 # adopted by init: not a user service
+	pcomm=$(<"/proc/$parent/comm") 2>/dev/null || return 1
+	[[ $pcomm =~ $SUPERVISORS ]] || return 1
+	if [[ $pcomm == systemd ]]; then
+		# a real unit has its own cgroup named *.service; an adopted orphan keeps
+		# the scope it was started in (a terminal, the session, ...)
+		cg=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null)
+		cg=${cg##*/}
+		[[ $cg == *.service && $cg != user@*.service ]] || return 1
+		pcomm="systemd ($cg)"
+	fi
+	printf '%s\n' "$pcomm"
+}
+
+hide_shell() {
+	local pid dir n=0
+	local -a pids=()
+	mkdir -p "$STATE/hidden"
+	while read -r pid; do
+		dir=$STATE/hidden/$((n++))
+		mkdir -p "$dir"
+		cp "/proc/$pid/cmdline" "$dir/cmdline" 2>/dev/null &&
+			cp "/proc/$pid/environ" "$dir/environ" 2>/dev/null &&
+			readlink "/proc/$pid/cwd" >"$dir/cwd" 2>/dev/null &&
+			cp "/proc/$pid/comm" "$dir/comm" 2>/dev/null || {
+			say "cannot read /proc/$pid, not hiding it"
+			rm -rf "$dir"
+			continue
+		}
+		pids+=("$pid")
+		say "hiding $(<"$dir/comm") ($pid)"
+	done < <(shell_pids)
+	((${#pids[@]})) && wait_gone "${pids[@]}"
+}
+
+show_shell() {
+	local dir cwd pid start
+	local -a argv envv restored=()
+	[[ -d $STATE/hidden ]] || return 0
+	for dir in "$STATE"/hidden/*/; do
+		[[ -f $dir/cmdline ]] || continue
+		mapfile -d '' argv <"$dir/cmdline"
+		mapfile -d '' envv <"$dir/environ"
+		cwd=$(<"$dir/cwd")
+		((${#argv[@]})) || continue
+		say "restoring ${argv[*]}"
+		# setsid execs in place (a background job is no group leader), so $!
+		# ends up being the restored program itself
+		(cd "$cwd" 2>/dev/null || cd "$HOME"
+			exec env -i "${envv[@]}" setsid "${argv[@]}" >/dev/null 2>&1 </dev/null) &
+		restored+=("$!")
+	done
+	rm -rf "$STATE/hidden"
+	# remember them: they get adopted by the service manager and must not be
+	# taken for services the next time
+	sleep 0.3
+	for pid in "${restored[@]}"; do
+		start=$(proc_start "$pid") && printf '%s %s\n' "$pid" "$start" >>"$STATE/restored"
+	done
+}
+
+# ---------------------------------------------------------------- our desktop
+wallpaper_file() {
+	local png=$SHARE/wallpaper/undercover.png cache
+	if [[ -n $UNDERCOVER_WALLPAPER && -r $UNDERCOVER_WALLPAPER ]]; then
+		readlink -f -- "$UNDERCOVER_WALLPAPER"
+	elif [[ -r $png ]]; then
+		printf '%s\n' "$png"
+	else # running from the source tree: build it once
+		cache=${XDG_CACHE_HOME:-$HOME/.cache}/undercover/undercover.png
+		if [[ ! -r $cache ]] && have rsvg-convert; then
+			mkdir -p "${cache%/*}"
+			rsvg-convert -w 1920 -h 1080 -o "$cache" "$SHARE/wallpaper/undercover.svg" || rm -f "$cache"
+		fi
+		[[ -r $cache ]] && printf '%s\n' "$cache"
+	fi
+}
+
+start_desktop() {
+	local qs gtk
+	qs=$(qs_bin)
+	gtk=$(resolve_theme "$UNDERCOVER_GTK_THEME" themes)
+	local -a env=(
+		UNDERCOVER_BIN="$SELF"
+		UNDERCOVER_WALLPAPER="$(wallpaper_file)"
+		UNDERCOVER_PINNED="$UNDERCOVER_PINNED"
+		UNDERCOVER_TILES="$UNDERCOVER_TILES"
+		UNDERCOVER_FLOAT="$UNDERCOVER_FLOAT"
+		UNDERCOVER_FLOATED="$STATE/floated"
+	)
+	# apps started from the start menu inherit a Windows-like GTK theme
+	[[ -n $gtk ]] && env+=(GTK_THEME="$gtk")
+	spawn "${qs##*/}" env "${env[@]}" "$qs" -p "$SHELL_DIR"
+}
+
+stop_desktop() {
+	local pid name
+	local -a pids=()
+	[[ -f $STATE/ours ]] || return 0
+	while read -r pid name; do
+		# only kill it if it is still the process we started
+		[[ -r /proc/$pid/comm && $(<"/proc/$pid/comm") == "$name" ]] && pids+=("$pid")
+	done <"$STATE/ours"
+	((${#pids[@]})) && wait_gone "${pids[@]}"
+	rm -f "$STATE/ours"
+}
+
+# ---------------------------------------------------------------- Hyprland
+hypr_on() {
+	local code start_cmd start_key=false
+	start_cmd="$(sh_quote "$SELF") start-menu"
+	[[ $UNDERCOVER_START_KEY == 1 ]] && start_key=true
+	case $(mode) in
+	lua)
+		code=$(<"$SHARE/hypr/on.lua")
+		code=${code//@START_KEY@/$start_key}
+		code=${code//@START_CMD@/$(lua_str "$start_cmd")}
+		code=${code//@WSRULE@/$(wsrule_lua)}
+		hypr_eval "$code"
+		;;
+	legacy)
+		local batch
+		batch=$(grep -v '^\s*\(#\|$\)' "$SHARE/hypr/on.legacy" | sed 's/^/keyword /' | paste -sd ';')
+		$start_key && batch+=";keyword bindr SUPER, SUPER_L, exec, $start_cmd"
+		hyprctl --batch "$batch" >/dev/null
+		;;
+	esac
+}
+
+# The user's workspace rule for all workspaces (selector ""), as a Lua table.
+wsrule_lua() {
+	hyprctl workspacerules -j 2>/dev/null | jq -r '
+		def gap: if . == null then "nil"
+			elif (type == "array") and (unique | length) == 1 then (.[0] | tostring)
+			elif type == "array" then "\"" + (map(tostring) | join(" ")) + "\""
+			else tostring end;
+		(map(select(.workspaceString == ""))[0]) as $r
+		| if $r == null then "nil"
+		  else "{ gaps_out = \($r.gapsOut | gap), gaps_in = \($r.gapsIn | gap), enabled = \($r.enabled != false) }"
+		  end' 2>/dev/null || echo nil
+}
+
+hypr_off() {
+	case $(mode) in
+	lua) hypr_eval "$(<"$SHARE/hypr/off.lua")" ;;
+	# hyprlang has no way to remove only our bind: reload the user's config
+	legacy) hyprctl reload config-only >/dev/null ;;
+	esac
+}
+
+# Windows minimized by the taskbar or the title bar live on a special
+# workspace; bring them back to the current one.
+restore_minimized() {
+	local ws addr
+	ws=$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // 1')
+	hyprctl clients -j 2>/dev/null | jq -r --arg w "$MIN_WS" '.[] | select(.workspace.name == $w) | .address' |
+		while read -r addr; do
+			dispatch "hl.dsp.window.move({ workspace = $ws, follow = false, window = \"address:$addr\" })" \
+				"movetoworkspacesilent $ws,address:$addr"
+		done
+}
+
+# Windows the desktop made floating go back to tiles.
+retile_windows() {
+	local addr
+	[[ -f $STATE/floated ]] || return 0
+	hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.floating) | .address' |
+		grep -Fxf "$STATE/floated" | while read -r addr; do
+			dispatch "hl.dsp.window.float({ action = \"disable\", window = \"address:$addr\" })" \
+				"settiled address:$addr"
+		done
+	rm -f "$STATE/floated"
+}
+
+# Title bars with minimize / maximize / close, drawn by the hyprbars plugin.
+hyprbars_path() {
+	local p
+	for p in "$UNDERCOVER_HYPRBARS" \
+		/var/cache/hyprpm/"$USER"/hyprland-plugins/hyprbars.so \
+		"$HOME"/.local/share/hyprpm/hyprland-plugins/hyprbars.so \
+		/usr/lib/hyprland-plugins/hyprbars.so \
+		/usr/lib/hyprland/plugins/hyprbars.so \
+		/usr/lib/hyprbars.so; do
+		[[ -n $p && -r $p ]] && { echo "$p"; return 0; }
+	done
+	return 1
+}
+
+titlebars_on() {
+	local so code font
+	[[ $UNDERCOVER_TITLEBARS == 1 ]] || return 0
+	if hyprctl plugin list 2>/dev/null | grep -qi hyprbars; then
+		say "hyprbars is already loaded: leaving your title bars as they are"
+		return 0
+	fi
+	so=$(hyprbars_path) || { say "hyprbars not found: no title bars (hyprpm add https://github.com/hyprwm/hyprland-plugins)"; return 0; }
+	hyprctl plugin load "$so" >/dev/null || { say "could not load $so"; return 0; }
+	echo "$so" >"$STATE/hyprbars"
+	font=$(ui_font)
+	case $(mode) in
+	lua)
+		code=$(<"$SHARE/hypr/titlebars.lua")
+		code=${code//@FONT@/$(lua_str "$font")}
+		hypr_eval "$code"
+		;;
+	legacy)
+		local batch
+		batch=$(grep -v '^\s*\(#\|$\)' "$SHARE/hypr/titlebars.legacy" | sed "s/@FONT@/$font/; s/^/keyword /" | paste -sd ';')
+		hyprctl --batch "$batch" >/dev/null
+		;;
+	esac
+}
+
+titlebars_off() {
+	[[ -f $STATE/hyprbars ]] || return 0
+	hyprctl plugin unload "$(<"$STATE/hyprbars")" >/dev/null
+	rm -f "$STATE/hyprbars"
+}
+
+cursor_on() {
+	local theme hpid
+	theme=$(resolve_theme "$UNDERCOVER_CURSOR_THEME" cursors)
+	[[ -n $theme ]] || return 0
+	hpid=$(pgrep -u "$UID" -x Hyprland | head -n1)
+	[[ -z $hpid ]] && hpid=$(pgrep -u "$UID" -x hyprland | head -n1)
+	tr '\0' '\n' <"/proc/${hpid:-0}/environ" 2>/dev/null |
+		grep -E '^(HYPRCURSOR_THEME|HYPRCURSOR_SIZE|XCURSOR_THEME|XCURSOR_SIZE)=' >"$STATE/cursor"
+	hyprctl setcursor "$theme" 24 >/dev/null
+}
+
+cursor_off() {
+	local theme size
+	[[ -f $STATE/cursor ]] || return 0
+	theme=$(sed -n 's/^HYPRCURSOR_THEME=//p' "$STATE/cursor")
+	[[ -z $theme ]] && theme=$(sed -n 's/^XCURSOR_THEME=//p' "$STATE/cursor")
+	size=$(sed -n 's/^HYPRCURSOR_SIZE=//p' "$STATE/cursor")
+	[[ -z $size ]] && size=$(sed -n 's/^XCURSOR_SIZE=//p' "$STATE/cursor")
+	hyprctl setcursor "${theme:-default}" "${size:-24}" >/dev/null
+	rm -f "$STATE/cursor"
+}
+
+# ---------------------------------------------------------------- commands
+check_deps() {
+	local missing=() c
+	for c in jq setsid pgrep awk; do have "$c" || missing+=("$c"); done
+	qs_bin >/dev/null || missing+=(quickshell)
+	((${#missing[@]})) && die "missing: ${missing[*]}"
+	[[ -f $SHELL_DIR/shell.qml ]] || die "data directory not found: $SHELL_DIR"
+}
+
+cmd_on() {
+	need_session
+	is_active && { say "already on"; return 0; }
+	check_deps
+	mkdir -p "$STATE"
+	: >"$STATE/log"
+	rm -f "$STATE/floated"
+	hypr_mode >"$STATE/mode"
+	hide_shell
+	# loading a plugin reloads the Hyprland config: do it before our changes
+	titlebars_on
+	hypr_on
+	cursor_on
+	start_desktop
+	date +%s >"$STATE/active"
+}
+
+cmd_off() {
+	need_session
+	is_active || [[ -d $STATE/hidden ]] || { say "already off"; return 0; }
+	stop_desktop
+	restore_minimized
+	retile_windows
+	titlebars_off
+	hypr_off
+	cursor_off
+	show_shell
+	rm -f "$STATE/active"
+}
+
+cmd_toggle() {
+	need_session
+	if is_active; then cmd_off; else cmd_on; fi
+}
+
+cmd_status() {
+	need_session
+	if is_active; then echo on; else echo off; fi
+}
+
+# Talk to the running undercover desktop.
+cmd_ipc() {
+	local qs
+	qs=$(qs_bin) || die "quickshell not found"
+	"$qs" -p "$SHELL_DIR" ipc call undercover "$@" >/dev/null 2>&1
+}
+
+usage() {
+	cat <<EOF
+$PROG $VERSION: make Hyprland look like Windows 10
+
+usage: $PROG [command]
+
+  (none), toggle   switch the disguise on or off
+  on               switch it on
+  off              switch it off and bring the normal desktop back
+  status           print "on" or "off"
+  start-menu       open or close the start menu
+  search           open the search pane
+  action-center    open or close the Action Center
+  help             show this text
+
+Settings: $CONFIG_FILE (see /usr/share/doc/undercover/undercover.conf.example)
+EOF
+}
+
+case ${1:-toggle} in
+toggle) cmd_toggle ;;
+on) cmd_on ;;
+off) cmd_off ;;
+status) cmd_status ;;
+start-menu) cmd_ipc toggleStart ;;
+search) cmd_ipc openSearch ;;
+action-center) cmd_ipc toggleActionCenter ;;
+-h | --help | help) usage ;;
+-V | --version | version) echo "$PROG $VERSION" ;;
+*) usage >&2; exit 2 ;;
+esac

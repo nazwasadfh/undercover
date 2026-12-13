@@ -1,0 +1,39 @@
+# undercover settings. Copy to ~/.config/undercover/undercover.conf
+# This is a shell file; every line is optional.
+
+# Process names never hidden, even when they draw on screen.
+#UNDERCOVER_KEEP="hyprlock wvkbd-mobintl squeekboard"
+
+# Other process names to hide while undercover (restarted afterwards).
+#UNDERCOVER_HIDE_EXTRA="conky"
+
+# Notification daemons to stop while undercover (the taskbar has its own).
+#UNDERCOVER_NOTIFY_DAEMONS="mako dunst swaync fnott"
+
+# Own wallpaper instead of the built-in one.
+#UNDERCOVER_WALLPAPER="$HOME/Pictures/win10.jpg"
+
+# Themes: "auto" picks an installed theme named like Windows-10, Win10 or
+# We10X (cursors fall back to the bundled undercover-cursors); "none" turns
+# it off; any other value is a theme name.
+# The GTK theme applies to apps started from the start menu only.
+#UNDERCOVER_GTK_THEME=auto
+#UNDERCOVER_CURSOR_THEME=auto
+
+# 1: a tap on the Windows key opens the start menu.
+#UNDERCOVER_START_KEY=1
+
+# 1: white Windows title bars with minimize / maximize / close
+# (needs the hyprbars plugin: hyprpm add https://github.com/hyprwm/hyprland-plugins).
+#UNDERCOVER_TITLEBARS=1
+# Path to hyprbars.so, when it is not in the usual hyprpm places.
+#UNDERCOVER_HYPRBARS=
+
+# 1: windows float and overlap, each with its own size and place, as on
+# Windows; `undercover off` tiles them again. 0: keep Hyprland's tiling.
+#UNDERCOVER_FLOAT=1
+
+# Apps pinned to the taskbar and tiles in the start menu: desktop file ids
+# (firefox.desktop) or categories (WebBrowser), separated by spaces.
+#UNDERCOVER_PINNED="org.kde.dolphin firefox"
+#UNDERCOVER_TILES="firefox thunderbird Calculator"

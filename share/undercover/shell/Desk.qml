@@ -1,0 +1,385 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Wayland
+import Quickshell.Services.Notifications
+
+// Shared state: which flyout is open, the app list, windows, notifications.
+Singleton {
+	id: root
+
+	// ------------------------------------------------------------- flyouts
+	// "", "start", "search", "action", "calendar", "volume", "network",
+	// "battery", "tray", "power", "user"
+	property string popup: ""
+	property string popupScreen: ""
+	property string searchText: ""
+	property bool startExpanded: false
+	property bool startLetters: false
+	property string startMenu: "" // "", "power", "user"
+
+	function open(name, screenName) {
+		root.popupScreen = screenName || root.popupScreen || (Hyprland.focusedMonitor?.name ?? "");
+		if (name !== "search")
+			root.searchText = "";
+		root.startExpanded = false;
+		root.startLetters = false;
+		root.startMenu = "";
+		root.popup = name;
+	}
+	function toggle(name, screenName) {
+		if (root.popup === name)
+			root.closeAll();
+		else
+			root.open(name, screenName);
+	}
+	function closeAll() {
+		root.popup = "";
+		root.searchText = "";
+		root.startExpanded = false;
+	}
+	function isOpen(name, screenName) {
+		return root.popup === name && root.popupScreen === screenName;
+	}
+
+	// ------------------------------------------------------------- apps
+	readonly property var apps: {
+		const list = DesktopEntries.applications.values.filter(e => !e.noDisplay && e.name);
+		const seen = {};
+		const out = [];
+		for (const e of list) {
+			const key = e.name.toLowerCase();
+			if (seen[key])
+				continue;
+			seen[key] = true;
+			out.push(e);
+		}
+		out.sort((a, b) => a.name.localeCompare(b.name));
+		return out;
+	}
+
+	function letterOf(name) {
+		const c = (name || "#").charAt(0).toUpperCase();
+		return /[A-ZĄĆĘŁŃÓŚŹŻ]/.test(c) ? c : (/[0-9]/.test(c) ? "#" : "&");
+	}
+
+	function hasCategory(entry, cat) {
+		const c = entry.categories;
+		if (!c)
+			return false;
+		if (typeof c === "string")
+			return c.split(";").indexOf(cat) !== -1;
+		return Array.from(c).indexOf(cat) !== -1;
+	}
+
+	function findEntry(id) {
+		if (!id)
+			return null;
+		return DesktopEntries.byId(id) ?? DesktopEntries.byId(id + ".desktop") ?? DesktopEntries.heuristicLookup(id);
+	}
+
+	function firstWithCategory(cats, taken) {
+		for (const cat of cats)
+			for (const e of root.apps)
+				if (root.hasCategory(e, cat) && taken.indexOf(e) === -1)
+					return e;
+		return null;
+	}
+
+	function resolveList(spec, fallbackCats) {
+		const out = [];
+		if (spec) {
+			for (const id of spec.split(/[ ,]+/)) {
+				const e = root.findEntry(id);
+				if (e && out.indexOf(e) === -1)
+					out.push(e);
+			}
+			return out;
+		}
+		for (const cats of fallbackCats) {
+			const e = root.firstWithCategory(cats, out);
+			if (e)
+				out.push(e);
+		}
+		return out;
+	}
+
+	// Taskbar pins, like a fresh Windows 10: Explorer, Edge, Mail.
+	readonly property var pinned: root.resolveList(Theme.pinned, [["FileManager"], ["WebBrowser"], ["Email"]])
+
+	// Start menu tiles.
+	readonly property var tiles: root.resolveList(Theme.tiles, [["WebBrowser"], ["FileManager"], ["Email"], ["TerminalEmulator"], ["TextEditor"], ["Calculator"], ["Music", "AudioVideo"], ["Viewer", "Graphics"], ["Office"]])
+
+	readonly property var settingsApp: {
+		for (const id of ["systemsettings", "org.kde.systemsettings", "org.gnome.Settings", "gnome-control-center", "garuda-settings-manager", "xfce-settings-manager", "nwg-look"]) {
+			const e = DesktopEntries.byId(id);
+			if (e)
+				return e;
+		}
+		return root.firstWithCategory(["Settings"], []);
+	}
+
+	function launch(entry) {
+		if (!entry)
+			return;
+		entry.execute();
+		root.closeAll();
+	}
+
+	function run(cmd) {
+		Quickshell.execDetached(cmd);
+	}
+
+	function openPath(xdgName) {
+		root.run(["sh", "-c", 'xdg-open "$(xdg-user-dir ' + xdgName + ')"']);
+		root.closeAll();
+	}
+
+	function openSettings() {
+		if (root.settingsApp)
+			root.launch(root.settingsApp);
+		root.closeAll();
+	}
+
+	function power(action) {
+		root.closeAll();
+		root.run(["loginctl", action === "lock" ? "lock-session" : action]);
+	}
+
+	// ------------------------------------------------------------- windows
+	readonly property string minimizedWorkspace: "special:uc_min"
+
+	function hyprOf(toplevel) {
+		for (const h of Hyprland.toplevels.values)
+			if (h.wayland === toplevel)
+				return h;
+		return null;
+	}
+
+	function addressOf(h) {
+		const a = h?.address ?? "";
+		return a.startsWith("0x") ? a : "0x" + a;
+	}
+
+	function isMinimized(toplevel) {
+		const h = root.hyprOf(toplevel);
+		return !!h && h.workspace?.name === root.minimizedWorkspace;
+	}
+
+	function dispatch(lua, legacy) {
+		root.run(["hyprctl", "dispatch"].concat(Hyprland.usingLua ? [lua] : legacy.split(" ")));
+	}
+
+	function minimize(toplevel) {
+		const h = root.hyprOf(toplevel);
+		if (!h)
+			return;
+		const a = root.addressOf(h);
+		root.dispatch(`hl.dsp.window.move({ workspace = "${root.minimizedWorkspace}", follow = false, window = "address:${a}" })`,
+			`movetoworkspacesilent ${root.minimizedWorkspace},address:${a}`);
+	}
+
+	function restore(toplevel) {
+		const h = root.hyprOf(toplevel);
+		const ws = Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1;
+		if (!h)
+			return;
+		const a = root.addressOf(h);
+		root.dispatch(`hl.dsp.window.move({ workspace = ${ws}, follow = true, window = "address:${a}" })`,
+			`movetoworkspace ${ws},address:${a}`);
+	}
+
+	// Taskbar click on a window: restore, focus or minimize, as on Windows.
+	function clickWindow(toplevel) {
+		if (root.isMinimized(toplevel))
+			root.restore(toplevel);
+		else if (toplevel.activated)
+			root.minimize(toplevel);
+		else
+			toplevel.activate();
+	}
+
+	// "Show desktop": minimize everything on the screen, a second click undoes it.
+	property var desktopShown: []
+	function showDesktop() {
+		if (root.desktopShown.length) {
+			for (const t of root.desktopShown)
+				if (t)
+					root.restore(t);
+			root.desktopShown = [];
+			return;
+		}
+		const ws = Hyprland.focusedMonitor?.activeWorkspace;
+		const hidden = [];
+		for (const h of Hyprland.toplevels.values) {
+			if (h.workspace === ws && h.wayland) {
+				hidden.push(h.wayland);
+				root.minimize(h.wayland);
+			}
+		}
+		root.desktopShown = hidden;
+	}
+
+	// Taskbar entries: pinned apps first, then other running apps, each with
+	// its windows (Windows 10 default: "always combine, hide labels").
+	readonly property var taskItems: {
+		const tops = ToplevelManager.toplevels.values;
+		const items = [];
+		const used = new Set();
+		for (const e of root.pinned)
+			items.push({ entry: e, appId: e.id, windows: [] });
+		for (const t of tops) {
+			if (!t.appId && !t.title)
+				continue;
+			const e = DesktopEntries.heuristicLookup(t.appId);
+			let item = items.find(i => (e && i.entry === e) || (!e && i.appId === t.appId));
+			if (!item) {
+				item = { entry: e, appId: t.appId, windows: [] };
+				items.push(item);
+			}
+			item.windows.push(t);
+		}
+		return items;
+	}
+
+	// ------------------------------------------------------------- clock, keyboard, user
+	property alias clock: clockObj
+	SystemClock {
+		id: clockObj
+		precision: root.popup === "calendar" ? SystemClock.Seconds : SystemClock.Minutes
+	}
+
+	property string layoutName: ""
+	readonly property string layoutShort: {
+		const n = root.layoutName;
+		if (!n)
+			return "";
+		const m = n.match(/\(([^)]+)\)/);
+		return n.replace(/\s*\(.*\)/, "").slice(0, 3).toUpperCase();
+	}
+	readonly property string layoutRegion: {
+		const n = root.layoutName;
+		const m = n.match(/\(([^)]+)\)/);
+		if (m && /^[A-Z]{2,3}$/.test(m[1]))
+			return m[1];
+		const iso = { Polish: "PL", English: "US", German: "DE", French: "FR", Spanish: "ES", Italian: "IT", Russian: "RU", Czech: "CZ", Slovak: "SK", Ukrainian: "UA", Portuguese: "PT", Dutch: "NL", Swedish: "SE", Norwegian: "NO", Danish: "DK", Finnish: "FI", Hungarian: "HU", Turkish: "TR", Greek: "GR", Japanese: "JP", Korean: "KR", Chinese: "CN", Lithuanian: "LT", Latvian: "LV", Estonian: "EE", Romanian: "RO", Bulgarian: "BG", Croatian: "HR", Serbian: "RS", Slovenian: "SI" };
+		const lang = n.replace(/\s*\(.*\)/, "").trim();
+		return iso[lang] ?? (m ? m[1].slice(0, 3).toUpperCase() : n.slice(0, 2).toUpperCase());
+	}
+
+	Process {
+		id: layoutProc
+		running: true
+		command: ["hyprctl", "devices", "-j"]
+		stdout: StdioCollector {
+			onStreamFinished: {
+				try {
+					const kbs = JSON.parse(this.text).keyboards;
+					const main = kbs.find(k => k.main) ?? kbs[0];
+					if (main)
+						root.layoutName = main.active_keymap;
+				} catch (e) {}
+			}
+		}
+	}
+
+	Connections {
+		target: Hyprland
+		function onRawEvent(event) {
+			if (event.name === "activelayout") {
+				const parts = event.data.split(",");
+				root.layoutName = parts.slice(1).join(",");
+			}
+		}
+	}
+
+	property string fullName: Theme.userName
+	Process {
+		running: true
+		command: ["getent", "passwd", Quickshell.env("USER") || ""]
+		stdout: StdioCollector {
+			onStreamFinished: {
+				const gecos = (this.text.split(":")[4] || "").split(",")[0];
+				if (gecos)
+					root.fullName = gecos;
+			}
+		}
+	}
+
+	// ------------------------------------------------------------- notifications
+	property bool focusAssist: false
+	property bool uacPreview: false
+	property var toasts: []
+	property int unread: 0
+
+	property alias notifications: server.trackedNotifications
+
+	NotificationServer {
+		id: server
+		keepOnReload: false
+		bodySupported: true
+		bodyMarkupSupported: true
+		actionsSupported: true
+		imageSupported: true
+		persistenceSupported: true
+
+		onNotification: n => {
+			n.tracked = true;
+			if (root.popup !== "action")
+				root.unread += 1;
+			if (!root.focusAssist || n.urgency === NotificationUrgency.Critical)
+				root.toasts = root.toasts.concat([n]);
+		}
+	}
+
+	function dropToast(n) {
+		root.toasts = root.toasts.filter(t => t !== n);
+	}
+
+	function clearNotifications() {
+		for (const n of server.trackedNotifications.values.slice())
+			n.dismiss();
+		root.toasts = [];
+	}
+
+	onPopupChanged: if (root.popup === "action") root.unread = 0
+
+	// ------------------------------------------------------------- IPC
+	IpcHandler {
+		target: "undercover"
+		function toggleStart(): void {
+			root.toggle("start", Hyprland.focusedMonitor?.name ?? "");
+		}
+		function openSearch(): void {
+			root.open("search", Hyprland.focusedMonitor?.name ?? "");
+		}
+		function toggleActionCenter(): void {
+			root.toggle("action", Hyprland.focusedMonitor?.name ?? "");
+		}
+		function closeAll(): void {
+			root.closeAll();
+		}
+		function popup(name: string, screen: string): void {
+			root.open(name, screen);
+		}
+		function previewToast(): void {
+			root.toasts = root.toasts.concat([{ appName: "Microsoft Edge", appIcon: "", desktopEntry: "", image: "", summary: "Downloads", body: "setup.exe finished downloading.", actions: [{ identifier: "open", text: "Open file", invoke: () => {} }, { identifier: "folder", text: "Open folder", invoke: () => {} }], urgency: 1, expireTimeout: 0, dismiss: () => {} }]);
+		}
+		function startState(expanded: bool, menu: string, letters: bool): void {
+			root.startExpanded = expanded;
+			root.startMenu = menu;
+			root.startLetters = letters;
+		}
+		function previewUac(): void {
+			root.uacPreview = !root.uacPreview;
+		}
+		function search(text: string, screen: string): void {
+			root.open("search", screen);
+			root.searchText = text;
+		}
+	}
+}

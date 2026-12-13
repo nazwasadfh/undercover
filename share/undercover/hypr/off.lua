@@ -1,0 +1,31 @@
+-- undercover: put back what on.lua changed.
+local U = rawget(_G, "__undercover")
+if U then
+	for _, bind in ipairs(U.binds or {}) do
+		pcall(function() bind:remove() end)
+	end
+	for key, value in pairs(U.snapshot or {}) do
+		pcall(U.set, key, value)
+	end
+	-- the workspace rule for all workspaces: back to the user's values
+	if U.wsrule then
+		local orig = U.wsrule_orig
+		if orig then
+			local function gap(v, fallback)
+				if v ~= nil then return v end
+				if type(fallback) == "table" then return fallback.top or 0 end
+				return fallback or 0
+			end
+			local snap = U.snapshot or {}
+			pcall(hl.workspace_rule, {
+				workspace = "",
+				gaps_out = gap(orig.gaps_out, snap["general.gaps_out"]),
+				gaps_in = gap(orig.gaps_in, snap["general.gaps_in"]),
+			})
+			pcall(function() U.wsrule:set_enabled(orig.enabled ~= false) end)
+		else
+			pcall(function() U.wsrule:set_enabled(false) end)
+		end
+	end
+	_G.__undercover = nil
+end

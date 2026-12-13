@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Undercover
+Comment=Make the desktop look like Windows 10, or switch back
+Exec=undercover toggle
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Utility;
+Keywords=windows;kali;disguise;theme;

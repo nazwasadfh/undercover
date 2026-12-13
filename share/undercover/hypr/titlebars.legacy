@@ -1,0 +1,17 @@
+# undercover: Windows 10 title bars for a classic (hyprlang) config.
+# One `hyprctl keyword` per line; @FONT@ is filled in by the undercover script.
+plugin:hyprbars:enabled true
+plugin:hyprbars:bar_height 30
+plugin:hyprbars:bar_color rgb(ffffff)
+plugin:hyprbars:col.text rgb(000000)
+plugin:hyprbars:bar_text_font @FONT@
+plugin:hyprbars:bar_text_size 10
+plugin:hyprbars:bar_text_align left
+plugin:hyprbars:bar_padding 12
+plugin:hyprbars:bar_button_padding 14
+plugin:hyprbars:bar_part_of_window true
+plugin:hyprbars:bar_precedence_over_border true
+plugin:hyprbars:on_double_click hyprctl dispatch fullscreen 1
+plugin:hyprbars:hyprbars-button rgb(ffffff), 24, ✕, hyprctl dispatch killactive
+plugin:hyprbars:hyprbars-button rgb(ffffff), 24, □, hyprctl dispatch fullscreen 1
+plugin:hyprbars:hyprbars-button rgb(ffffff), 24, ─, hyprctl dispatch movetoworkspacesilent special:uc_min

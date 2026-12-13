@@ -1,0 +1,19 @@
+# undercover: Windows 10 look for a classic (hyprlang) Hyprland config.
+# One `hyprctl keyword` per line. `undercover off` reloads the user's config.
+general:gaps_in 0
+general:gaps_out 0
+general:border_size 1
+general:col.active_border rgba(0078d7ff)
+general:col.inactive_border rgba(4a4a4aff)
+decoration:rounding 0
+decoration:active_opacity 1.0
+decoration:inactive_opacity 1.0
+decoration:dim_inactive false
+decoration:blur:enabled false
+decoration:shadow:enabled true
+decoration:shadow:range 14
+decoration:shadow:render_power 3
+decoration:shadow:color rgba(00000066)
+animations:enabled false
+plugin:borders-plus-plus:add_borders 0
+plugin:dynamic-cursors:enabled false
