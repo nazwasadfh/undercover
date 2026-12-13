@@ -1,13 +1,13 @@
 # Build from this checkout: makepkg -si
 # Works on Arch and on Artix (any init): the package has no service files.
 pkgname=undercover
-pkgver=0.4.0.r16.g264c1d1
+pkgver=0.4.0.r18.gc549ae2.d20261214000403
 pkgrel=1
 pkgdesc="Make a Hyprland session look like Windows 10, 11, macOS or an operations console, and back again"
 arch=('any')
 license=('MIT')
 depends=('bash' 'hyprland' 'quickshell' 'jq' 'procps-ng' 'util-linux' 'coreutils' 'gawk' 'xdg-utils')
-makedepends=('librsvg' 'python' 'git')
+makedepends=('librsvg' 'python' 'git' 'patch')
 optdepends=(
 	'ttf-selawik: the open font closest to Segoe UI'
 	'hyprland-plugins: hyprbars for Windows title bars (install it with hyprpm)'

@@ -48,7 +48,9 @@
 # 1: one desktop, as on Windows: all windows come to the workspace that was
 # open, a taskbar click brings the window instead of switching workspaces,
 # and other workspaces cannot be opened. `undercover off` sends every window
-# back to its workspace. 0: workspaces work as usual.
+# back to its workspace. 0: workspaces work as usual. Scratchpads (special
+# workspaces) always keep their windows. Default: 1 on Windows, 0 on macOS,
+# which has Spaces.
 #UNDERCOVER_ONE_DESKTOP=1
 
 # Apps pinned to the taskbar, and the start menu's tiles (Windows 10) or

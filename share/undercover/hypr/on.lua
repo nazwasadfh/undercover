@@ -71,6 +71,13 @@ local PROFILE_LOOK = {
 		["decoration.shadow.offset"] = { 0, 12 },
 		["decoration.shadow.color"] = "rgba(00000052)",
 		["decoration.shadow.color_inactive"] = "rgba(0000002e)",
+		-- a Mac focuses the window you click, not the one under the pointer
+		-- (scrolling still goes to the window under it), and any window edge
+		-- resizes it
+		["input.follow_mouse"] = 2,
+		["general.resize_on_border"] = true,
+		-- windows zoom in and out softly, Spaces slide sideways
+		["animations.enabled"] = true,
 	},
 	-- hackermode: tiled as usual, with gaps; a flat red edge on the window
 	-- in front (no gradient), a faint red glow, a little transparency over the
@@ -224,6 +231,29 @@ if MACSHELL then
 		if ok and bind then
 			U.binds[#U.binds + 1] = bind
 		end
+	end
+end
+
+-- macOS motion: a window opens with a short zoom from 94 % and a fade,
+-- closes the same way a little faster, Spaces slide. The user's own values
+-- for these leaves (from `hyprctl animations`, filled in by the script) go
+-- back with off.lua.
+if PROFILE == "macos" then
+	if U.anims_orig == nil then
+		U.anims_orig = @ANIMS@ or false
+	end
+	pcall(hl.curve, "uc_mac", { type = "bezier", points = { { 0.25, 1.0 }, { 0.5, 1.0 } } })
+	pcall(hl.curve, "uc_mac_out", { type = "bezier", points = { { 0.4, 0.0 }, { 1.0, 1.0 } } })
+	for _, a in ipairs({
+		{ leaf = "windowsIn", enabled = true, speed = 2.6, bezier = "uc_mac", style = "popin 94%" },
+		{ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "uc_mac_out", style = "popin 94%" },
+		{ leaf = "windowsMove", enabled = true, speed = 2.8, bezier = "uc_mac", style = "slide" },
+		{ leaf = "fadeIn", enabled = true, speed = 2.2, bezier = "uc_mac" },
+		{ leaf = "fadeOut", enabled = true, speed = 1.6, bezier = "uc_mac_out" },
+		{ leaf = "workspacesIn", enabled = true, speed = 4.0, bezier = "uc_mac", style = "slide" },
+		{ leaf = "workspacesOut", enabled = true, speed = 4.0, bezier = "uc_mac", style = "slide" },
+	}) do
+		pcall(hl.animation, a)
 	end
 end
 

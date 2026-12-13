@@ -38,7 +38,12 @@ icons:
 macshell:
 	@if [ ! -d "$(MACSHELL_SRC)/.git" ]; then git clone -q "$(MACSHELL_URL)" "$(MACSHELL_SRC)"; fi
 	git -C "$(MACSHELL_SRC)" fetch -q origin "$(MACSHELL_COMMIT)" 2>/dev/null || true
-	git -C "$(MACSHELL_SRC)" -c advice.detachedHead=false checkout -q "$(MACSHELL_COMMIT)"
+	git -C "$(MACSHELL_SRC)" -c advice.detachedHead=false checkout -q -f "$(MACSHELL_COMMIT)"
+	@# undercover's fixes on top (patches/macshell), applied afresh every time
+	git -C "$(MACSHELL_SRC)" reset -q --hard "$(MACSHELL_COMMIT)"
+	for p in patches/macshell/*.patch; do \
+		git -C "$(MACSHELL_SRC)" apply --directory=MacShell "$(CURDIR)/$$p" || exit 1; \
+	done
 
 install: all
 	install -Dm755 bin/undercover "$(DESTDIR)$(BINDIR)/undercover"
@@ -63,6 +68,10 @@ install: all
 		mkdir -p "$(DESTDIR)$(DATADIR)/macshell" && \
 		cp -r "$(MACSHELL_SRC)/MacShell/." "$(DESTDIR)$(DATADIR)/macshell/" && \
 		rm -f "$(DESTDIR)$(DATADIR)/macshell/.gitkeep" && \
+		for p in patches/macshell/*.patch; do \
+			if patch -d "$(DESTDIR)$(DATADIR)/macshell" -p1 -R --dry-run -s -f <"$$p" >/dev/null 2>&1; then continue; fi; \
+			patch -d "$(DESTDIR)$(DATADIR)/macshell" -p1 -s -f --no-backup-if-mismatch <"$$p" || exit 1; \
+		done && \
 		install -Dm644 "$(MACSHELL_SRC)/LICENSE" "$(DESTDIR)$(LICDIR)/MacShell-LICENSE" || exit 1; \
 	fi
 
@@ -76,8 +85,8 @@ check:
 	@if command -v shellcheck >/dev/null; then shellcheck bin/undercover; fi
 	@if command -v luac >/dev/null; then \
 		d=$$(mktemp -d) && \
-		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/; s/@PROFILE@/"win11"/; s/@MACSHELL@/{ binds = { { "a", "b" } } }/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
-		sed 's/@FONT@/"x"/; s/@PROFILE@/"win11"/' share/undercover/hypr/titlebars.lua >"$$d/tb.lua" && \
+		sed 's/@START_KEY@/true/; s/@START_CMD@/"x"/; s/@WSRULE@/nil/; s/@PROFILE@/"win11"/; s/@MACSHELL@/{ binds = { { "a", "b" } } }/; s/@ANIMS@/{ { leaf = "windowsIn", enabled = true, speed = 3, curve = "spring:easy", style = "" } }/' share/undercover/hypr/on.lua >"$$d/on.lua" && \
+		sed 's/@FONT@/"x"/; s/@PROFILE@/"win11"/; s/@MINWS@/"special:uc_min"/' share/undercover/hypr/titlebars.lua >"$$d/tb.lua" && \
 		luac -o /dev/null -p "$$d/on.lua" "$$d/tb.lua" share/undercover/hypr/off.lua; \
 		rc=$$?; rm -f "$$d"/*.lua; rmdir "$$d"; exit $$rc; fi
 

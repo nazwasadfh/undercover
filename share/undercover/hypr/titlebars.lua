@@ -2,7 +2,9 @@
 -- drawn by the hyprbars plugin that undercover loads and later unloads.
 -- @FONT@ and @PROFILE@ are filled in by the undercover script.
 local U = rawget(_G, "__undercover") or {}
-local MIN = [[hyprctl dispatch 'hl.dsp.window.move({ workspace = "special:uc_min", follow = false })']]
+-- minimized windows: special:uc_min (our taskbar and Dock), or MacShell's
+-- special:minimized, whose Dock shows them
+local MIN = "hyprctl dispatch 'hl.dsp.window.move({ workspace = \"" .. @MINWS@ .. "\", follow = false })'"
 local MAX = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']]
 local CLOSE = [[hyprctl dispatch 'hl.dsp.window.close()']]
 

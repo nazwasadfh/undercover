@@ -38,9 +38,17 @@ notification server and the UAC dialog described below.
 ### macOS
 
 `--macos` gives the windows macOS title bars (the red, yellow and green
-"traffic lights" on the left, a centred title; needs hyprbars), rounded
-corners and big soft shadows, black arrow cursors and an original dusk
-wallpaper (`wallpapers/macos.jpg` wins if you add one).
+"traffic lights" on the left, a centred title), rounded corners and big soft
+shadows, black arrow cursors and an original dusk wallpaper
+(`wallpapers/macos.jpg` wins if you add one). It behaves like a Mac too:
+
+- the window you click gets the focus, not the one under the pointer
+  (scrolling still goes to the window under it), and any window edge resizes;
+- windows float and a new one opens about the middle of the screen;
+- windows zoom in and out softly when they open and close, and workspaces
+  slide sideways like Spaces (your own animations come back on `off`);
+- workspaces stay: a Mac has Spaces, so there is no single desktop here
+  (`UNDERCOVER_ONE_DESKTOP=1` brings it back).
 
 The rest of the desktop comes from [MacShell](https://github.com/0-ss/MacShell)
 (MIT), a macOS Tahoe shell for Quickshell with Liquid Glass, when it is found:
@@ -54,8 +62,16 @@ undercover then does what MacShell's installer would do, but only in the
 running session. The layer rules (blur behind the glass) and MacShell's keys
 (Super+Space Spotlight, Alt+Tab switcher, Super+V clipboard, Super+. emoji,
 Print screenshot, Ctrl+Alt+W wallpapers, Super+Z settings) go in with
-`hyprctl eval`; a key you have already bound keeps your action. Nothing is
-written to `hyprland.lua`. MacShell keeps its settings in `~/.config/macbar`,
+`hyprctl eval`, plus Super+Tab and Super+Shift+Tab for the app switcher, as
+Cmd+Tab on a Mac; a key you have already bound keeps your action. Nothing is
+written to `hyprland.lua`. The title bars stay hyprbars' (this MacShell
+commit does not use its own `WindowDecor`); their yellow light minimizes into
+MacShell's Dock.
+
+The package applies small fixes to MacShell (`patches/macshell`): Hyprland
+0.57 gives special workspaces no id, which made MacShell draw title bars of
+hidden scratchpad and minimized windows on the desktop and show them through
+the glass of the Dock and the menu bar. MacShell keeps its settings in `~/.config/macbar`,
 `macdock`, `macshell`, `macwidgets` and `maclock`: undercover saves them first
 and puts them back as they were on `off` (folders that were not there are
 removed), along with the caches it creates and the clipboard watchers it
@@ -115,7 +131,7 @@ configs are not touched.
 | Task View | live previews of all windows |
 | Admin password | a "User Account Control" dialog as the polkit agent |
 | Window layout | windows float and overlap, each with its own size and place, the way a person would leave them (no fixed grid, no even gaps); new windows too. Windows that already floated (dialogs, your own rules) are left alone. `undercover off` tiles them again |
-| One desktop | Windows has no workspaces, so all windows come to the workspace that was open when undercover started. A taskbar click brings the window to you instead of switching workspaces; new windows sent elsewhere by rules come here too; switching to another workspace (by a key bind or an app asking for focus) brings its windows to this desktop. Windows on special workspaces (scratchpads) come when clicked. `undercover off` sends every window back where it came from |
+| One desktop | Windows has no workspaces, so all windows come to the workspace that was open when undercover started. A taskbar click brings the window to you instead of switching workspaces; new windows sent elsewhere by rules come here too; switching to another workspace (by a key bind or an app asking for focus) brings its windows to this desktop. Special workspaces (scratchpads) keep their windows: a click on one in the taskbar shows its scratchpad, a second click hides it. `undercover off` sends every window back where it came from |
 | Windows | a white title bar with ─ □ ✕ (the hyprbars plugin, when installed), no gaps, square corners, a 1 px #0078D7 border, a shadow, no blur and no animations; the effects of the borders-plus-plus and dynamic-cursors plugins are turned off meanwhile |
 | Cursor | the bundled Windows-style `undercover-cursors` theme (or an installed theme like `Windows-10`/`We10X`) |
 | Wallpaper | `wallpapers/win10.jpg` when you add it (see [Wallpapers](#wallpapers)); otherwise a built-in drawing in the style of the Windows 10 wallpaper. A Recycle Bin icon on the desktop |

@@ -13,6 +13,22 @@ if U then
 	for key, value in pairs(U.snapshot or {}) do
 		pcall(U.set, key, value)
 	end
+	-- the animations the macOS profile changed
+	for _, a in ipairs(U.anims_orig or {}) do
+		local spec = { leaf = a.leaf, enabled = a.enabled, speed = a.speed }
+		if a.curve:sub(1, 7) == "spring:" then
+			spec.spring = a.curve:sub(8)
+		else
+			spec.bezier = a.curve ~= "" and a.curve or "default"
+		end
+		if a.style ~= "" then
+			spec.style = a.style
+		end
+		if not pcall(hl.animation, spec) then
+			spec.style = nil
+			pcall(hl.animation, spec)
+		end
+	end
 	-- the workspace rule for all workspaces: back to the user's values
 	if U.wsrule then
 		local orig = U.wsrule_orig

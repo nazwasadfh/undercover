@@ -14,7 +14,9 @@ import Quickshell.Hyprland
 // click brings the window instead of switching workspaces, and anything that
 // switches to another workspace (an app asking for focus, a key bind) has its
 // windows pulled home. Where each window came from goes to $UNDERCOVER_GATHERED,
-// so `undercover off` can send it back.
+// so `undercover off` can send it back. Special workspaces (scratchpads) are
+// left alone: their windows stay there, also new ones sent there by rules, and
+// a taskbar click on one shows its scratchpad.
 //
 // Floating: tiled windows are made floating and spread over the screen the way
 // a person would leave them, never on a fixed grid. Windows that already float
@@ -28,6 +30,8 @@ Singleton {
 	readonly property string floatedFile: Quickshell.env("UNDERCOVER_FLOATED") || ""
 	readonly property string gatheredFile: Quickshell.env("UNDERCOVER_GATHERED") || ""
 	readonly property string minimizedWorkspace: "special:uc_min"
+	// a Mac opens a new window about the middle of the screen
+	readonly property bool centred: Quickshell.env("UNDERCOVER_PROFILE") === "macos"
 
 	property bool initial: true
 	property var homes: ({}) // monitor name -> home workspace name
@@ -77,8 +81,13 @@ Singleton {
 		if (n === 1) {
 			w = area.w * (0.56 + 0.2 * r(1));
 			h = area.h * (0.6 + 0.22 * r(2));
-			fx = fresh ? 0.15 + 0.7 * r(3) : 0.3 + 0.4 * r(3);
-			fy = fresh ? 0.1 + 0.6 * r(4) : 0.15 + 0.5 * r(4);
+			if (root.centred) {
+				fx = 0.42 + 0.16 * r(3);
+				fy = 0.3 + 0.2 * r(4);
+			} else {
+				fx = fresh ? 0.15 + 0.7 * r(3) : 0.3 + 0.4 * r(3);
+				fy = fresh ? 0.1 + 0.6 * r(4) : 0.15 + 0.5 * r(4);
+			}
 		} else {
 			w = area.w * (0.42 + 0.22 * r(1));
 			h = area.h * (0.5 + 0.26 * r(2));
@@ -111,16 +120,49 @@ Singleton {
 		return typeof ws.id !== "number" || ws.id > 0;
 	}
 
+	// A workspace selector from its name: 3, special:term, or name:web for a
+	// named one (a bare word would not be found)
+	function wsSelector(name) {
+		name = String(name);
+		return /^-?[0-9]+$/.test(name) || name.startsWith("special:") || name.startsWith("name:") ? name : `name:${name}`;
+	}
+
 	function wsArg(name) {
-		return /^-?[0-9]+$/.test(name) ? name : `"${name}"`;
+		const sel = root.wsSelector(name);
+		return /^-?[0-9]+$/.test(sel) ? sel : JSON.stringify(sel);
 	}
 
 	function moveSilent(addr, ws) {
-		return Hyprland.usingLua ? `hl.dsp.window.move({ workspace = ${root.wsArg(ws)}, follow = false, window = "address:${addr}" })` : `movetoworkspacesilent ${ws},address:${addr}`;
+		return Hyprland.usingLua ? `hl.dsp.window.move({ workspace = ${root.wsArg(ws)}, follow = false, window = "address:${addr}" })` : `movetoworkspacesilent ${root.wsSelector(ws)},address:${addr}`;
 	}
 
 	function focusWorkspace(ws) {
-		return Hyprland.usingLua ? `hl.dsp.focus({ workspace = ${root.wsArg(ws)} })` : `workspace ${ws}`;
+		return Hyprland.usingLua ? `hl.dsp.focus({ workspace = ${root.wsArg(ws)} })` : `workspace ${root.wsSelector(ws)}`;
+	}
+
+	// Show or hide a special workspace (a scratchpad), by its full name.
+	function toggleSpecial(name) {
+		const short = String(name).replace(/^special:/, "");
+		return Hyprland.usingLua ? `hl.dsp.workspace.toggle_special(${JSON.stringify(short)})` : `togglespecialworkspace ${short}`;
+	}
+
+	// The workspace in front on the focused monitor, never a special one: the
+	// home workspace with one desktop, else the ordinary one under any open
+	// scratchpad.
+	function currentWorkspace() {
+		const m = Hyprland.focusedMonitor;
+		if (root.oneDesktop && m && root.homes[m.name])
+			return root.homes[m.name];
+		const ws = m?.activeWorkspace;
+		if (ws && root.normalWorkspace({ name: ws.name, id: ws.id }))
+			return ws.name;
+		return m?.lastIpcObject?.activeWorkspace?.name || "1";
+	}
+
+	// Run dispatchers one after the other (each waits for the one before).
+	function dispatchAll(cmds) {
+		if (cmds.length)
+			Quickshell.execDetached(["sh", "-c", 'for c; do hyprctl dispatch "$c" >/dev/null; done', "sh"].concat(cmds));
 	}
 
 	function focusWindow(addr) {
@@ -189,13 +231,13 @@ Singleton {
 					focusLast = active.address;
 			}
 			for (const c of clients) {
-				if (!c.workspace || c.workspace.name === root.minimizedWorkspace || visible[c.workspace.name])
+				// special workspaces (scratchpads, minimized windows) keep their
+				// windows: a click shows the scratchpad (focusing the window does)
+				if (!c.workspace || visible[c.workspace.name] || !root.normalWorkspace(c.workspace))
 					continue;
-				const special = !root.normalWorkspace(c.workspace);
-				// at the start: every ordinary workspace (special ones are like
-				// hidden scratchpads, they come with a click); later: new windows
+				// at the start: every ordinary workspace; later: new windows
 				// sent away by rules, and windows clicked on the taskbar
-				if ((initial && !special) || pending[c.address] || pulls[c.address])
+				if (initial || pending[c.address] || pulls[c.address])
 					bring(c);
 			}
 		}

@@ -364,20 +364,31 @@ Singleton {
 			`movetoworkspacesilent ${root.minimizedWorkspace},address:${a}`);
 	}
 
+	// Back from the minimized windows to the workspace in front (never into a
+	// scratchpad that happens to be open), then focused: one after the other,
+	// so the focus cannot reach the window while it is still hidden.
 	function restore(toplevel) {
 		const h = root.hyprOf(toplevel);
-		const ws = Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1;
 		if (!h)
 			return;
 		const a = root.addressOf(h);
-		root.dispatch(`hl.dsp.window.move({ workspace = ${ws}, follow = true, window = "address:${a}" })`,
-			`movetoworkspace ${ws},address:${a}`);
+		Arranger.dispatchAll([Arranger.moveSilent(a, Arranger.currentWorkspace()), Arranger.focusWindow(a), Arranger.raiseActive()]);
 	}
 
-	// Taskbar click on a window: restore, focus or minimize, as on Windows.
+	// The scratchpad (special workspace) a window lives on, if any.
+	function scratchpadOf(toplevel) {
+		const name = root.hyprOf(toplevel)?.workspace?.name ?? "";
+		return name.startsWith("special:") && name !== root.minimizedWorkspace ? name : "";
+	}
+
+	// Taskbar click on a window: restore, focus or minimize, as on Windows. A
+	// window of a scratchpad hides its scratchpad instead of leaving it.
 	function clickWindow(toplevel) {
+		const pad = root.scratchpadOf(toplevel);
 		if (root.isMinimized(toplevel))
 			root.restore(toplevel);
+		else if (toplevel.activated && pad)
+			Arranger.dispatchAll([Arranger.toggleSpecial(pad)]);
 		else if (toplevel.activated)
 			root.minimize(toplevel);
 		else
@@ -396,15 +407,16 @@ Singleton {
 	function showDesktop() {
 		if (root.desktopShown.length) {
 			for (const t of root.desktopShown)
-				if (t)
+				if (t && root.isMinimized(t))
 					root.restore(t);
 			root.desktopShown = [];
 			return;
 		}
-		const ws = Hyprland.focusedMonitor?.activeWorkspace;
+		// the ordinary workspace in front, not a scratchpad open over it
+		const ws = Arranger.currentWorkspace();
 		const hidden = [];
 		for (const h of Hyprland.toplevels.values) {
-			if (h.workspace === ws && h.wayland) {
+			if (h.workspace?.name === ws && h.wayland) {
 				hidden.push(h.wayland);
 				root.minimize(h.wayland);
 			}

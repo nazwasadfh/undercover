@@ -36,7 +36,7 @@ CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/undercover/undercover.conf
 : "${UNDERCOVER_START_KEY:=1}"
 : "${UNDERCOVER_TITLEBARS:=1}"
 : "${UNDERCOVER_FLOAT:=1}"
-: "${UNDERCOVER_ONE_DESKTOP:=1}"
+: "${UNDERCOVER_ONE_DESKTOP:=}" # empty: 1 on Windows, 0 on macOS (it has Spaces)
 : "${UNDERCOVER_HYPRBARS:=}"
 : "${UNDERCOVER_PINNED:=}"
 : "${UNDERCOVER_TILES:=}"
@@ -423,6 +423,11 @@ macshell_ipc() { # $@: target function [args]
 	"$qs" -p "$dir" ipc call "$@" >/dev/null 2>&1
 }
 
+# Where minimized windows go: MacShell's Dock shows those in special:minimized.
+min_ws() {
+	if [[ -n $(macshell) ]]; then echo special:minimized; else echo "$MIN_WS"; fi
+}
+
 # MacShell's keys that the user has not bound yet, as a Lua table
 macshell_binds_lua() {
 	local dir=$1 qs combo key mods mask cmd out="{ binds = {"
@@ -446,6 +451,8 @@ SUPER + V|spotlight clipboard
 SUPER + period|spotlight emoji
 SUPER + Space|spotlight toggle
 ALT + TAB|switcher next
+SUPER + TAB|switcher next
+SUPER + SHIFT + TAB|switcher prev
 CTRL + ALT + W|wallpapers toggle
 Print|screenshot region
 KEYS
@@ -539,6 +546,7 @@ hypr_on() {
 		code=${code//@START_KEY@/$start_key}
 		code=${code//@START_CMD@/$(lua_str "$start_cmd")}
 		code=${code//@WSRULE@/$(wsrule_lua)}
+		code=${code//@ANIMS@/$(anims_lua)}
 		code=${code//@PROFILE@/$(lua_str "$PROFILE")}
 		if [[ -n $(macshell) ]]; then
 			code=${code//@MACSHELL@/$(macshell_binds_lua "$(macshell)")}
@@ -586,6 +594,24 @@ wsrule_lua() {
 		  end' 2>/dev/null || echo nil
 }
 
+# The user's animations for the leaves the macOS profile changes, as a Lua
+# list, so off.lua can put them back. A leaf the config does not set takes the
+# values it inherits (windowsIn from windows, windows from global, ...).
+anims_lua() {
+	hyprctl animations -j 2>/dev/null | jq -r '
+		(.[0] | map({ key: .name, value: . }) | from_entries) as $m
+		| { windowsIn: "windows", windowsOut: "windows", windowsMove: "windows", windows: "global",
+			fadeIn: "fade", fadeOut: "fade", fade: "global",
+			workspacesIn: "workspaces", workspacesOut: "workspaces", workspaces: "global" } as $up
+		| def eff($n): if $m[$n] == null then null
+			elif $m[$n].overridden or $up[$n] == null then $m[$n]
+			else eff($up[$n]) end;
+		[ ("windowsIn", "windowsOut", "windowsMove", "fadeIn", "fadeOut", "workspacesIn", "workspacesOut") as $l
+		  | eff($l) as $e | select($e != null)
+		  | "{ leaf = \($l | tojson), enabled = \($e.enabled), speed = \($e.speed), curve = \($e.bezier | tojson), style = \($e.style | tojson) }" ]
+		| if length == 0 then "nil" else "{ " + join(", ") + " }" end' 2>/dev/null || echo nil
+}
+
 hypr_off() {
 	case $(mode) in
 	lua) hypr_eval "$(<"$SHARE/hypr/off.lua")" ;;
@@ -619,6 +645,8 @@ ungather_windows() {
 			dispatch "hl.dsp.window.move({ workspace = $ws, follow = false, window = \"address:$addr\" })" \
 				"movetoworkspacesilent $ws,address:$addr"
 		else
+			# a named workspace is found by name:NAME (special:X names itself)
+			[[ $ws == special:* || $ws == name:* ]] || ws=name:$ws
 			dispatch "hl.dsp.window.move({ workspace = $(lua_str "$ws"), follow = false, window = \"address:$addr\" })" \
 				"movetoworkspacesilent $ws,address:$addr"
 		fi
@@ -668,6 +696,7 @@ titlebars_on() {
 		code=$(<"$SHARE/hypr/titlebars.lua")
 		code=${code//@FONT@/$(lua_str "$font")}
 		code=${code//@PROFILE@/$(lua_str "$PROFILE")}
+		code=${code//@MINWS@/$(lua_str "$(min_ws)")}
 		hypr_eval "$code"
 		;;
 	legacy)
@@ -872,6 +901,11 @@ if [[ -z $PROFILE && ${CMD:-toggle} == @(toggle|on|off) && -n ${HYPRLAND_INSTANC
 		PROFILE=$(active_profile)
 		CMD=${CMD:-off}
 	fi
+fi
+
+# Windows has one desktop; a Mac has Spaces, so macOS keeps the workspaces
+if [[ -z $UNDERCOVER_ONE_DESKTOP ]]; then
+	if [[ $PROFILE == macos ]]; then UNDERCOVER_ONE_DESKTOP=0; else UNDERCOVER_ONE_DESKTOP=1; fi
 fi
 
 # hackermode keeps the user's tiling and workspaces, and has no title bars

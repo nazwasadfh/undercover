@@ -1,0 +1,69 @@
+diff --git a/MacBar.qml b/MacBar.qml
+index 576c331..483c99c 100644
+--- a/MacBar.qml
++++ b/MacBar.qml
+@@ -5643,14 +5643,14 @@ Scope {
+                             for (i = 0; i < root.monData.length; i++)
+                                 if (root.monData[i].name === win.modelData.name) mon = root.monData[i];
+                             if (!mon) return;
+-                            var ws = [mon.activeWorkspace ? mon.activeWorkspace.id : -999];
+-                            if (mon.specialWorkspace && mon.specialWorkspace.id !== 0) ws.push(mon.specialWorkspace.id);
++                            var ws = [mon.activeWorkspace ? mon.activeWorkspace.name : "\u0000"];
++                            if (mon.specialWorkspace && mon.specialWorkspace.name) ws.push(mon.specialWorkspace.name);
+                             var zoneBottom = bd.height;
+                             var want = {};
+                             var cs = root.glassClients;
+                             for (var c = 0; c < cs.length; c++) {
+                                 var cl = cs[c];
+-                                if (!cl.mapped || cl.hidden || cl.monitor !== mon.id || ws.indexOf(cl.workspace.id) < 0) continue;
++                                if (!cl.mapped || cl.hidden || cl.monitor !== mon.id || !cl.workspace || ws.indexOf(cl.workspace.name) < 0) continue;
+                                 var x = cl.at[0] - mon.x, y = cl.at[1] - mon.y, w = cl.size[0], h = cl.size[1];
+                                 if (x + w <= 0 || x >= bd.width || y + h <= 0 || y >= zoneBottom) continue;
+                                 var z = cl.floating ? 100 - Math.min(cl.focusHistoryID, 90) : 0;
+diff --git a/MacDock.qml b/MacDock.qml
+index 7c9454c..7f1948e 100644
+--- a/MacDock.qml
++++ b/MacDock.qml
+@@ -5587,14 +5587,14 @@ Scope {
+                             for (var i = 0; i < root.monData.length; i++)
+                                 if (root.monData[i].name === win.modelData.name) mon = root.monData[i];
+                             if (!mon) return;
+-                            var ws = [mon.activeWorkspace ? mon.activeWorkspace.id : -999];
+-                            if (mon.specialWorkspace && mon.specialWorkspace.id !== 0) ws.push(mon.specialWorkspace.id);
++                            var ws = [mon.activeWorkspace ? mon.activeWorkspace.name : "\u0000"];
++                            if (mon.specialWorkspace && mon.specialWorkspace.name) ws.push(mon.specialWorkspace.name);
+                             var zoneTop = bd.height - win.height;
+                             var want = {};
+                             var cs = root.glassClients;
+                             for (var c = 0; c < cs.length; c++) {
+                                 var cl = cs[c];
+-                                if (!cl.mapped || cl.hidden || cl.monitor !== mon.id || ws.indexOf(cl.workspace.id) < 0) continue;
++                                if (!cl.mapped || cl.hidden || cl.monitor !== mon.id || !cl.workspace || ws.indexOf(cl.workspace.name) < 0) continue;
+                                 var x = cl.at[0] - mon.x, y = cl.at[1] - mon.y, w = cl.size[0], h = cl.size[1];
+                                 if (x + w <= 0 || x >= bd.width || y + h <= zoneTop || y >= bd.height) continue;
+                                 var z = cl.floating ? 100 - Math.min(cl.focusHistoryID, 90) : 0;   // floating on top, most recently focused highest
+diff --git a/WindowDecor.qml b/WindowDecor.qml
+index d8d461e..b0663b6 100644
+--- a/WindowDecor.qml
++++ b/WindowDecor.qml
+@@ -107,7 +107,7 @@ Scope {
+             for (i = 0; i < ms.length; i++) monById[ms[i].id] = ms[i];
+             for (i = 0; i < cs.length; i++) {
+                 c = cs[i];
+-                if (c.mapped && !c.hidden && c.workspace && fullscreenOf(c)) fsWs[c.workspace.id] = true;
++                if (c.mapped && !c.hidden && c.workspace && fullscreenOf(c)) fsWs[c.workspace.name] = true;
+             }
+             for (i = 0; i < cs.length; i++) {
+                 c = cs[i];
+@@ -116,9 +116,9 @@ Scope {
+                 if (excludeClasses.indexOf(String(c["class"] || "")) >= 0 || excludeClasses.indexOf(String(c.initialClass || "")) >= 0) continue;
+                 m = monById[c.monitor];
+                 if (!m) continue;
+-                var ws = c.workspace.id;
++                var ws = c.workspace.name;
+                 var special = String(c.workspace.name || "").indexOf("special:") === 0;
+-                var shown = (m.activeWorkspace && m.activeWorkspace.id === ws) || (m.specialWorkspace && m.specialWorkspace.id !== 0 && m.specialWorkspace.id === ws);
++                var shown = (m.activeWorkspace && m.activeWorkspace.name === ws) || (m.specialWorkspace && !!m.specialWorkspace.name && m.specialWorkspace.name === ws);
+                 if (!shown || fsWs[ws]) continue;
+                 var fh = typeof c.focusHistoryID === "number" ? c.focusHistoryID : 99;
+                 var top = m.y + (m.reserved ? m.reserved[1] : 0);
