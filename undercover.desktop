@@ -6,8 +6,8 @@ Exec=undercover --win10
 Icon=preferences-desktop-theme
 Terminal=false
 Categories=Utility;
-Keywords=windows;macos;kali;disguise;theme;
-Actions=win11;macos;
+Keywords=windows;macos;hacker;kali;disguise;theme;
+Actions=win11;macos;hackermode;
 
 [Desktop Action win11]
 Name=Windows 11
@@ -16,3 +16,7 @@ Exec=undercover --win11
 [Desktop Action macos]
 Name=macOS
 Exec=undercover --macos
+
+[Desktop Action hackermode]
+Name=Hacker mode
+Exec=undercover --hackermode

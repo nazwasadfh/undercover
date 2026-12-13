@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# undercover: make a Hyprland session look like Windows 10, 11 or macOS, and back again.
+# undercover: make a Hyprland session look like Windows 10, 11, macOS or a
+# film hacker's, and back again.
 #
 # Nothing in the user's configuration is edited. Everything is applied to the
 # running session (hyprctl, a Quickshell desktop from /usr/share/undercover)
@@ -10,7 +11,7 @@ set -uo pipefail
 
 VERSION=0.4.0
 PROG=${0##*/}
-PROFILES=(win10 win11 macos)
+PROFILES=(win10 win11 macos hackermode)
 
 SELF=$(readlink -f -- "${BASH_SOURCE[0]}")
 if [[ -n ${UNDERCOVER_SHARE:-} ]]; then
@@ -107,6 +108,7 @@ ui_font() {
 	local f
 	local -a fonts=("Segoe UI" "Selawik" "Open Sans" "Noto Sans" "DejaVu Sans")
 	[[ $PROFILE == win11 ]] && fonts=("Segoe UI Variable Text" "Segoe UI Variable" "${fonts[@]}")
+	[[ $PROFILE == hackermode ]] && fonts=("JetBrains Mono" "JetBrainsMono Nerd Font" "Fira Code" "Hack" "Source Code Pro" "DejaVu Sans Mono" "Monospace")
 	[[ $PROFILE == macos ]] && fonts=("SF Pro Text" "SF Pro" "SF Pro Display" "Inter" "Helvetica Neue" "Helvetica" "Nimbus Sans" "Cantarell" "${fonts[@]:2}")
 	for f in "${fonts[@]}"; do
 		fc-list -q "$f" 2>/dev/null && { echo "$f"; return; }
@@ -120,7 +122,7 @@ theme_matches() { # $1: theme name, $2: win10|win11|macos
 	case $2:$1 in
 	macos:WhiteSur* | macos:McMojave* | macos:Mojave* | macos:[Mm]ac[Oo][Ss]* | macos:Sonoma* | macos:Ventura* | \
 		macos:Monterey* | macos:BigSur* | macos:Big-Sur* | macos:Cupertino* | macos:Apple*) ;;
-	macos:*) return 1 ;;
+	macos:* | hackermode:*) return 1 ;;
 	win11:[Ww]indows-11* | win11:[Ww]indows11* | win11:[Ww]in11* | win11:Win-11* | win11:We11* | win11:Fluent*) ;;
 	*:[Ww]indows-10* | *:[Ww]indows10* | *:[Ww]in10* | *:We10X* | *:Win-10*) ;;
 	*) return 1 ;;
@@ -129,6 +131,11 @@ theme_matches() { # $1: theme name, $2: win10|win11|macos
 
 find_theme() {
 	local kind=$1 dir name want
+	# a hacker keeps the cursor and gets dark apps
+	if [[ $PROFILE == hackermode ]]; then
+		[[ $kind == themes ]] && echo "Adwaita:dark"
+		return 0
+	fi
 	for want in "$PROFILE" win10; do
 		find_theme_for "$kind" "$want" && return 0
 		[[ $want == win10 || $PROFILE == macos ]] && break
@@ -254,6 +261,12 @@ supervised_by() {
 		# a real unit has its own cgroup named *.service; an adopted orphan keeps
 		# the scope it was started in (a terminal, the session, ...)
 		cg=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null)
+		# the compositor's own unit (uwsm: wayland-wm@*.service) holds all
+		# that Hyprland starts: that is the session, not a service
+		local h
+		for h in $(pgrep -u "$UID" -x Hyprland) $(pgrep -u "$UID" -x hyprland); do
+			grep -qx "$h" "/sys/fs/cgroup$cg/cgroup.procs" 2>/dev/null && return 1
+		done
 		cg=${cg##*/}
 		[[ $cg == *.service && $cg != user@*.service ]] || return 1
 		pcomm="systemd ($cg)"
@@ -347,6 +360,7 @@ start_desktop() {
 		UNDERCOVER_PINNED="$UNDERCOVER_PINNED"
 		UNDERCOVER_TILES="$UNDERCOVER_TILES"
 		UNDERCOVER_WIDGETS="${UNDERCOVER_WIDGETS:-1}"
+		UNDERCOVER_RAIN="${UNDERCOVER_RAIN:-1}"
 		UNDERCOVER_FLOAT="$UNDERCOVER_FLOAT"
 		UNDERCOVER_FLOATED="$STATE/floated"
 		UNDERCOVER_ONE_DESKTOP="$UNDERCOVER_ONE_DESKTOP"
@@ -802,6 +816,8 @@ profiles:
   --win11          Windows 11 (centred taskbar, light theme, rounded corners)
   --macos          macOS (menu bar, Dock, traffic lights, Spotlight); drawn by
                    MacShell when it is installed (UNDERCOVER_MACSHELL)
+  --hackermode     a sci-fi hacker terminal: tiled windows, digital rain,
+                   a HUD bar, glowing edges (looks busy, does nothing)
 
 commands:
   on               switch the disguise on (switches over from another profile)
@@ -824,7 +840,7 @@ CMD=
 ARG=
 for arg in "$@"; do
 	case $arg in
-	--win10 | --win11 | --macos | --profile=*)
+	--win10 | --win11 | --macos | --hackermode | --profile=*)
 		p=${arg#--}
 		p=${p#profile=}
 		[[ " ${PROFILES[*]} " == *" $p "* ]] || die "unknown profile: $p (there are: ${PROFILES[*]})"
@@ -853,6 +869,13 @@ if [[ -z $PROFILE && ${CMD:-toggle} == @(toggle|on|off) && -n ${HYPRLAND_INSTANC
 		PROFILE=$(active_profile)
 		CMD=${CMD:-off}
 	fi
+fi
+
+# hackermode keeps the user's tiling and workspaces, and has no title bars
+if [[ $PROFILE == hackermode ]]; then
+	UNDERCOVER_FLOAT=0
+	UNDERCOVER_ONE_DESKTOP=0
+	UNDERCOVER_TITLEBARS=0
 fi
 
 if [[ -z $CMD && -z $PROFILE ]]; then

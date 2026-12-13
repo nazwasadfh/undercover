@@ -30,6 +30,9 @@
 # 0: no desktop widgets in undercover's own macOS desktop.
 #UNDERCOVER_WIDGETS=1
 
+# hackermode: 0 stops the digital rain (a still picture, no GPU work).
+#UNDERCOVER_RAIN=1
+
 # 1: a tap on the Windows key opens the start menu (Spotlight on macOS).
 #UNDERCOVER_START_KEY=1
 

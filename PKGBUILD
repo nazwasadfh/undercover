@@ -1,9 +1,9 @@
 # Build from this checkout: makepkg -si
 # Works on Arch and on Artix (any init): the package has no service files.
 pkgname=undercover
-pkgver=0.4.0
+pkgver=0.4.0.r14.g46b8c56.d20261213200045
 pkgrel=1
-pkgdesc="Make a Hyprland session look like Windows 10, 11 or macOS, and back again"
+pkgdesc="Make a Hyprland session look like Windows 10, 11, macOS or a film hacker's, and back again"
 arch=('any')
 license=('MIT')
 depends=('bash' 'hyprland' 'quickshell' 'jq' 'procps-ng' 'util-linux' 'coreutils' 'gawk' 'xdg-utils')

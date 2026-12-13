@@ -304,11 +304,16 @@ Singleton {
 		return root.firstWithCategory(["Settings"], []);
 	}
 
+	// hackermode: every app is "hacked into" with a big ACCESS GRANTED
+	signal accessGranted(string what)
+
 	function launch(entry) {
 		if (!entry)
 			return;
 		entry.execute();
 		root.closeAll();
+		if (Theme.hacker)
+			root.accessGranted(entry.name);
 	}
 
 	function run(cmd) {
@@ -438,7 +443,7 @@ Singleton {
 	property alias clock: clockObj
 	SystemClock {
 		id: clockObj
-		precision: root.popup === "calendar" ? SystemClock.Seconds : SystemClock.Minutes
+		precision: root.popup === "calendar" || Theme.hacker ? SystemClock.Seconds : SystemClock.Minutes
 	}
 
 	property string layoutName: ""
@@ -486,6 +491,14 @@ Singleton {
 	}
 
 	property string fullName: Theme.userName
+	readonly property string userName: Quickshell.env("USER") || "root"
+	// the machine's name, for hackermode's prompt
+	property string hostName: "mainframe"
+	FileView {
+		path: "/proc/sys/kernel/hostname"
+		printErrors: false
+		onLoaded: root.hostName = this.text().trim() || "mainframe"
+	}
 	Process {
 		running: true
 		command: ["getent", "passwd", Quickshell.env("USER") || ""]
@@ -548,10 +561,10 @@ Singleton {
 			Theme.wallpaper = path;
 		}
 		function toggleStart(): void {
-			root.toggle(Theme.macos ? "spotlight" : "start", Hyprland.focusedMonitor?.name ?? "");
+			root.toggle(Theme.hacker ? "terminal" : (Theme.macos ? "spotlight" : "start"), Hyprland.focusedMonitor?.name ?? "");
 		}
 		function openSearch(): void {
-			root.open(Theme.macos ? "spotlight" : "search", Hyprland.focusedMonitor?.name ?? "");
+			root.open(Theme.hacker ? "terminal" : (Theme.macos ? "spotlight" : "search"), Hyprland.focusedMonitor?.name ?? "");
 		}
 		function toggleLaunchpad(): void {
 			root.toggle("launchpad", Hyprland.focusedMonitor?.name ?? "");
@@ -584,7 +597,7 @@ Singleton {
 			root.uacPreview = !root.uacPreview;
 		}
 		function search(text: string, screen: string): void {
-			root.open(Theme.macos ? "spotlight" : "search", screen);
+			root.open(Theme.hacker ? "terminal" : (Theme.macos ? "spotlight" : "search"), screen);
 			root.searchText = text;
 		}
 	}

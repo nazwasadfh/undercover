@@ -1,7 +1,8 @@
 # undercover
 
 One command turns a Hyprland session into something that looks like Windows 10,
-Windows 11 or macOS from across the room. A second one puts everything back, like
+Windows 11 or macOS from across the room, or like the computer of a film
+hacker. A second one puts everything back, like
 `kali-undercover` does on Kali Linux.
 
 ```
@@ -11,12 +12,13 @@ undercover --win11 on     # the Windows 11 disguise (switches over from win10)
 undercover --win11 off
 undercover --win11        # on or off
 undercover --macos on     # the macOS disguise
+undercover --hackermode   # I'm in.
 undercover                # while it is on: back to your desktop
 undercover status         # "on (win11)" or "off"
 ```
 
 While the disguise is off, a profile is required: `undercover` or
-`undercover on` without `--win10`, `--win11` or `--macos` is an error. While it is on,
+`undercover on` without a profile flag is an error. While it is on,
 `undercover` and `undercover off` switch off the active profile, whichever it
 is; `off` with a profile other than the active one is an error.
 
@@ -60,6 +62,38 @@ and puts them back as they were on `off` (folders that were not there are
 removed), along with the caches it creates and the clipboard watchers it
 starts. undercover draws the wallpaper and the password prompt; MacShell's
 wallpaper picker changes it through `undercover wallpaper FILE`.
+
+### hackermode
+
+`--hackermode` makes the desktop look like a hacker's in a film. It looks
+very serious, and it is a joke. The windows stay tiled on your workspaces,
+with gaps, a glowing green-to-cyan edge, no title bars, a green glow instead
+of a shadow, and just enough transparency to see the digital rain behind
+them.
+
+- **The bar:** a HUD. On the left, the `USER@HOST █` prompt, the workspaces
+  `01 02 03`, and the window in front shown as a "PID". In the middle, an
+  "operation" that fills up, waits at 99% as tradition demands, and says
+  DONE: BYPASSING MAINFRAME FIREWALL, DOWNLOADING MORE RAM, REROUTING
+  THROUGH THE TOASTER and so on. On the right, the real CPU, memory,
+  network and battery, and the clock with seconds.
+- **The desktop:** the digital rain; a GLOBAL TRACE radar that never quite
+  reaches 100% on its target, 127.0.0.1 ("that's you"); and a SYSTEM LOG
+  of achievements such as "Could not exit vim. Retrying".
+- **The launcher:** the Super key opens a "remote shell". Type part of an
+  app's name and press Enter: the app starts with a full-screen ACCESS
+  GRANTED. It also knows `help`, `whoami`, `ls`, `hack <anything>` and
+  `sudo <anything>`.
+- **Other pieces:** "I'M IN." when the profile comes on. Notifications
+  arrive as INCOMING TRANSMISSION, typed out letter by letter. The password
+  prompt reads AUTHORIZATION REQUIRED, and a wrong password shows ACCESS
+  DENIED. It is the real polkit prompt.
+- **Apps and cursor:** apps started from the launcher get a dark GTK theme;
+  the cursor stays yours.
+
+`UNDERCOVER_RAIN=0` stops the rain if you want to save the GPU some work.
+
+### macOS without MacShell
 
 Without MacShell undercover draws its own macOS desktop: a menu bar with the
 Apple and app menus, the Dock with Launchpad and the Trash, Spotlight (apps,

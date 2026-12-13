@@ -13,9 +13,29 @@ Singleton {
 	readonly property string profile: Quickshell.env("UNDERCOVER_PROFILE") || "win10"
 	readonly property bool win11: root.profile === "win11"
 	readonly property bool macos: root.profile === "macos"
+	readonly property bool hacker: root.profile === "hackermode"
 	// macOS drawn by MacShell: this shell keeps only the wallpaper and the
 	// password prompt
 	readonly property bool macshell: root.macos && Quickshell.env("UNDERCOVER_MACSHELL") === "1"
+
+	// hackermode: phosphor green on black, a cyan accent, red for alarms
+	readonly property color hGreen: "#00ff9c"
+	readonly property color hCyan: "#00d9ff"
+	readonly property color hDim: "#1f8f63"
+	readonly property color hFaint: "#0e3d2c"
+	readonly property color hRed: "#ff2d55"
+	readonly property color hAmber: "#ffb000"
+	readonly property color hPanel: "#d9020a07" // translucent, blurred by Hyprland
+	readonly property int hBarHeight: 30
+	readonly property string hFont: {
+		const have = Qt.fontFamilies();
+		for (const f of ["JetBrains Mono", "JetBrainsMono Nerd Font", "Fira Code", "Hack", "Source Code Pro", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono"])
+			if (have.indexOf(f) !== -1)
+				return f;
+		return "monospace";
+	}
+	// 0: the digital rain stands still (it costs a little GPU time)
+	readonly property bool hRain: Quickshell.env("UNDERCOVER_RAIN") !== "0"
 
 	// macOS Tahoe, light mode (Liquid Glass)
 	readonly property color mAccent: "#0a84ff"

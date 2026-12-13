@@ -72,7 +72,36 @@ local PROFILE_LOOK = {
 		["decoration.shadow.color"] = "rgba(00000052)",
 		["decoration.shadow.color_inactive"] = "rgba(0000002e)",
 	},
+	-- hackermode: tiled as usual, with gaps; a glowing green-to-cyan edge,
+	-- slightly see-through windows over the digital rain, a green glow
+	-- instead of a shadow, and the animations on (the windows pop in).
+	hackermode = {
+		["general.gaps_in"] = 5,
+		["general.gaps_out"] = 10,
+		["general.border_size"] = 2,
+		["general.col.active_border"] = { colors = { "rgba(00ff9cff)", "rgba(00d9ffff)" }, angle = 45 },
+		["general.col.inactive_border"] = "rgba(0b3d2bcc)",
+		["decoration.rounding"] = 0,
+		["decoration.active_opacity"] = 0.94,
+		["decoration.inactive_opacity"] = 0.84,
+		["decoration.blur.enabled"] = true,
+		["decoration.blur.size"] = 6,
+		["decoration.blur.passes"] = 2,
+		["decoration.blur.noise"] = 0.04,
+		["decoration.blur.contrast"] = 1.2,
+		["decoration.blur.brightness"] = 0.7,
+		["decoration.blur.vibrancy"] = 0.0,
+		["decoration.blur.popups"] = false,
+		["decoration.shadow.range"] = 16,
+		["decoration.shadow.render_power"] = 2,
+		["decoration.shadow.offset"] = { 0, 0 },
+		["decoration.shadow.color"] = "rgba(00ff9c66)",
+		["decoration.shadow.color_inactive"] = "rgba(00000000)",
+		["animations.enabled"] = true,
+	},
 }
+-- workspace gaps (inner, outer); none on Windows and macOS
+local GAPS = { hackermode = { 5, 10 } }
 for key, value in pairs(PROFILE_LOOK[PROFILE] or {}) do
 	LOOK[key] = value
 end
@@ -121,7 +150,8 @@ end
 if U.wsrule_orig == nil then
 	U.wsrule_orig = @WSRULE@ or false
 end
-local ok, rule = pcall(hl.workspace_rule, { workspace = "", gaps_out = 0, gaps_in = 0 })
+local gaps = GAPS[PROFILE] or { 0, 0 }
+local ok, rule = pcall(hl.workspace_rule, { workspace = "", gaps_out = gaps[2], gaps_in = gaps[1] })
 if ok then
 	pcall(function() rule:set_enabled(true) end)
 	U.wsrule = rule
@@ -153,6 +183,7 @@ U.layer_rules = {}
 local BLURRED = {
 	win11 = "^undercover-(taskbar|start|flyout|quick|notifications|toast)$",
 	macos = "^undercover-(menubar|dock|spotlight|launchpad|control|notifications|toast|about|auth)$",
+	hackermode = "^undercover-(hackbar|terminal|toast|auth)$",
 }
 if BLURRED[PROFILE] then
 	local ok, rule = pcall(hl.layer_rule, {

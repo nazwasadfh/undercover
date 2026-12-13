@@ -14,7 +14,7 @@ ShellRoot {
 
 	// Windows 10
 	Variants {
-		model: Theme.win11 || Theme.macos ? [] : shell.screens
+		model: Theme.win11 || Theme.macos || Theme.hacker ? [] : shell.screens
 		delegate: Scope {
 			id: win10
 			required property var modelData
@@ -124,9 +124,41 @@ ShellRoot {
 		}
 	}
 
+	// hackermode
+	Variants {
+		model: Theme.hacker ? shell.screens : []
+		delegate: Scope {
+			id: hack
+			required property var modelData
+
+			HackerWallpaper {
+				modelData: hack.modelData
+			}
+			HackerBar {
+				id: hackbar
+				modelData: hack.modelData
+			}
+			HackerTerminal {
+				bar: hackbar
+			}
+			HackerToasts {
+				bar: hackbar
+			}
+			HackerAccess {
+				bar: hackbar
+			}
+		}
+	}
+
 	// the password prompts
 	LazyLoader {
-		active: !Theme.macos
+		active: Theme.hacker
+		HackerAuth {
+			screens: shell.screens
+		}
+	}
+	LazyLoader {
+		active: !Theme.macos && !Theme.hacker
 		UacDialog {
 			screens: shell.screens
 		}
