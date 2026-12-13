@@ -493,6 +493,9 @@ titlebars_on() {
 
 titlebars_off() {
 	[[ -f $STATE/hyprbars ]] || return 0
+	# the grey title rule names a hyprbars effect: off before the plugin goes
+	[[ $(mode) == lua ]] && hypr_eval 'local U = rawget(_G, "__undercover")
+if U and U.title_rule then pcall(function() U.title_rule:set_enabled(false) end); U.title_rule = nil end'
 	hyprctl plugin unload "$(<"$STATE/hyprbars")" >/dev/null
 	rm -f "$STATE/hyprbars"
 }

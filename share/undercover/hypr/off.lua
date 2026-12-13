@@ -4,6 +4,9 @@ if U then
 	for _, bind in ipairs(U.binds or {}) do
 		pcall(function() bind:remove() end)
 	end
+	for _, rule in ipairs(U.rules or {}) do
+		pcall(function() rule:set_enabled(false) end)
+	end
 	for _, rule in ipairs(U.layer_rules or {}) do
 		pcall(function() rule:set_enabled(false) end)
 	end

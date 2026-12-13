@@ -1,9 +1,10 @@
 # undercover: the Windows 11 additions to on.legacy (applied after it).
 general:col.active_border rgba(5c5c5c66)
-general:col.inactive_border rgba(8c8c8c4d)
+general:col.inactive_border rgba(9a9a9a40)
 decoration:rounding 8
 decoration:blur:enabled true
 decoration:blur:size 22
 decoration:blur:passes 3
 decoration:shadow:range 30
+decoration:shadow:offset 0 6
 decoration:shadow:color rgba(00000047)

@@ -32,7 +32,7 @@ local LOOK = {
 local PROFILE_LOOK = {
 	win11 = {
 		["general.col.active_border"] = "rgba(5c5c5c66)",
-		["general.col.inactive_border"] = "rgba(8c8c8c4d)",
+		["general.col.inactive_border"] = "rgba(9a9a9a40)",
 		["decoration.rounding"] = 8,
 		["decoration.rounding_power"] = 2.0,
 		["decoration.blur.enabled"] = true,
@@ -44,6 +44,7 @@ local PROFILE_LOOK = {
 		["decoration.blur.vibrancy"] = 0.2,
 		["decoration.blur.popups"] = false,
 		["decoration.shadow.range"] = 30,
+		["decoration.shadow.offset"] = { 0, 6 },
 		["decoration.shadow.render_power"] = 3,
 		["decoration.shadow.color"] = "rgba(00000047)",
 		["decoration.shadow.color_inactive"] = "rgba(00000026)",
@@ -101,6 +102,24 @@ local ok, rule = pcall(hl.workspace_rule, { workspace = "", gaps_out = 0, gaps_i
 if ok then
 	pcall(function() rule:set_enabled(true) end)
 	U.wsrule = rule
+end
+
+-- A maximized window, as on Windows: no border, no shadow, square corners
+-- (Windows 11 rounds only the windows that are not maximized).
+for _, rule in ipairs(U.rules or {}) do
+	pcall(function() rule:set_enabled(false) end)
+end
+U.rules = {}
+do
+	local ok, rule = pcall(hl.window_rule, {
+		match = { fullscreen_state_internal = 1 },
+		rounding = 0,
+		border_size = 0,
+		no_shadow = true,
+	})
+	if ok and rule then
+		U.rules[#U.rules + 1] = rule
+	end
 end
 
 -- Acrylic: blur what is behind the translucent parts of our panels.
