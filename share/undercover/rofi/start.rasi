@@ -1,0 +1,178 @@
+/* undercover: Windows 10 start menu (dark). @SHARE@ and @MENU_OFFSET@ are
+ * filled in at start. */
+
+configuration {
+	show-icons: true;
+	drun-display-format: "{name}";
+	window-format: "{t}";
+	display-drun: "All apps";
+	display-window: "Task view";
+	display-power: "Power";
+	hover-select: true;
+	me-select-entry: "";
+	me-accept-entry: "MousePrimary";
+	sort: true;
+	sorting-method: "normal";
+}
+
+* {
+	bg: #1f1f1ff5;
+	bg-side: #ffffff0a;
+	fg: #ffffff;
+	fg-dim: #a6a6a6;
+	accent: #0078d7;
+	hover: #ffffff1c;
+	font: "Segoe UI, Selawik, Noto Sans 11";
+	background-color: transparent;
+	text-color: @fg;
+}
+
+window {
+	location: south west;
+	anchor: south west;
+	x-offset: 0;
+	y-offset: @MENU_OFFSET@px;
+	width: 640px;
+	height: 620px;
+	background-color: @bg;
+	border: 1px;
+	border-color: #383838;
+	border-radius: 0;
+}
+
+mainbox {
+	orientation: horizontal;
+	spacing: 0;
+	children: [ sidebar, content ];
+}
+
+sidebar {
+	orientation: vertical;
+	expand: false;
+	width: 128px;
+	background-color: @bg-side;
+	children: [ icon-logo, mode-switcher ];
+}
+
+icon-logo {
+	expand: false;
+	size: 20px;
+	padding: 16px 0 20px 0;
+	filename: "@SHARE@/icons/start.svg";
+}
+
+mode-switcher {
+	orientation: vertical;
+	expand: true;
+	spacing: 0;
+}
+
+button {
+	padding: 12px 16px;
+	horizontal-align: 0;
+	expand: false;
+	text-color: @fg-dim;
+	border: 0 0 0 3px;
+	border-color: transparent;
+}
+
+button selected {
+	text-color: @fg;
+	background-color: @hover;
+	border-color: @accent;
+}
+
+content {
+	orientation: vertical;
+	spacing: 0;
+	children: [ textbox-title, listview, inputbar ];
+}
+
+textbox-title {
+	expand: false;
+	padding: 14px 16px 8px 16px;
+	content: "Start";
+	text-color: @fg-dim;
+}
+
+listview {
+	columns: 1;
+	lines: 11;
+	fixed-height: true;
+	scrollbar: true;
+	spacing: 0;
+	padding: 0 0 8px 0;
+}
+
+scrollbar {
+	width: 4px;
+	handle-width: 4px;
+	handle-color: #ffffff55;
+	background-color: transparent;
+}
+
+element {
+	orientation: horizontal;
+	padding: 7px 16px;
+	spacing: 12px;
+	cursor: pointer;
+}
+
+element normal.normal,
+element alternate.normal {
+	background-color: transparent;
+}
+
+element selected.normal {
+	background-color: @hover;
+}
+
+element normal.active,
+element alternate.active {
+	text-color: @fg;
+	border: 0 0 0 3px;
+	border-color: @accent;
+}
+
+element-icon {
+	size: 28px;
+	vertical-align: 0.5;
+	background-color: transparent;
+}
+
+element-text {
+	vertical-align: 0.5;
+	text-color: inherit;
+	background-color: transparent;
+}
+
+inputbar {
+	expand: false;
+	background-color: #f3f3f3;
+	padding: 11px 12px;
+	spacing: 10px;
+	children: [ icon-search, entry ];
+}
+
+icon-search {
+	expand: false;
+	size: 16px;
+	vertical-align: 0.5;
+	filename: "@SHARE@/icons/search.svg";
+}
+
+entry {
+	text-color: #000000;
+	placeholder: "Type here to search";
+	placeholder-color: #6b6b6b;
+	cursor: text;
+	vertical-align: 0.5;
+}
+
+message {
+	padding: 8px 16px;
+}
+
+textbox {
+	text-color: @fg;
+}

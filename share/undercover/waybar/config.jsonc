@@ -1,0 +1,91 @@
+// undercover: Windows 10 taskbar. @SHARE@ and @BIN@ are filled in at start.
+{
+	"name": "undercover",
+	"layer": "top",
+	"position": "bottom",
+	"height": 40,
+	"spacing": 0,
+	"exclusive": true,
+
+	"modules-left": ["custom/start", "custom/search", "custom/taskview", "wlr/taskbar"],
+	"modules-right": [
+		"tray",
+		"battery",
+		"network",
+		"pulseaudio",
+		"hyprland/language",
+		"clock",
+		"custom/notifications",
+		"custom/desktop"
+	],
+
+	"custom/start": {
+		"format": " ",
+		"tooltip": false,
+		"on-click": "@BIN@ start-menu"
+	},
+	"custom/search": {
+		"format": "Type here to search",
+		"tooltip": false,
+		"on-click": "@BIN@ search"
+	},
+	"custom/taskview": {
+		"format": " ",
+		"tooltip": false,
+		"on-click": "@BIN@ task-view"
+	},
+	"wlr/taskbar": {
+		"format": "{icon}",
+		"icon-size": 24,
+		"tooltip-format": "{title}",
+		"on-click": "activate",
+		"on-click-middle": "close"
+	},
+	"tray": {
+		"icon-size": 16,
+		"spacing": 10
+	},
+	"battery": {
+		"format": " ",
+		"format-charging": " ",
+		"format-plugged": " ",
+		"states": { "warning": 30, "critical": 12 },
+		"tooltip-format": "{capacity}% remaining",
+		"tooltip-format-charging": "{capacity}% available (plugged in)"
+	},
+	"network": {
+		"format-wifi": " ",
+		"format-ethernet": " ",
+		"format-linked": " ",
+		"format-disconnected": " ",
+		"tooltip-format-wifi": "{essid}\nInternet access",
+		"tooltip-format-ethernet": "Network\nInternet access",
+		"tooltip-format-disconnected": "Not connected"
+	},
+	"pulseaudio": {
+		"format": " ",
+		"format-muted": " ",
+		"tooltip-format": "Speakers: {volume}%",
+		"on-click": "pavucontrol",
+		"scroll-step": 2
+	},
+	"hyprland/language": {
+		"format": "{short}"
+	},
+	"clock": {
+		"format": "{:%H:%M\n%d.%m.%Y}",
+		"justify": "center",
+		"interval": 30,
+		"tooltip-format": "{:%A, %d %B %Y}"
+	},
+	"custom/notifications": {
+		"format": " ",
+		"tooltip": false,
+		"on-click": "makoctl restore",
+		"on-click-right": "makoctl dismiss --all"
+	},
+	"custom/desktop": {
+		"format": " ",
+		"tooltip": false
+	}
+}

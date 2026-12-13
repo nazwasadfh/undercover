@@ -1,0 +1,23 @@
+# undercover: Windows 10 style toasts (bottom right, above the taskbar).
+font=Segoe UI, Selawik, Noto Sans 10
+background-color=#1f1f1ff5
+text-color=#ffffff
+border-size=1
+border-color=#383838
+border-radius=0
+progress-color=over #0078d7
+width=364
+height=160
+padding=14
+margin=12
+anchor=bottom-right
+layer=overlay
+icons=1
+max-icon-size=40
+default-timeout=6000
+max-visible=4
+format=<b>%s</b>\n%b
+
+[urgency=critical]
+border-color=#0078d7
+default-timeout=0

@@ -1,0 +1,183 @@
+/* undercover: Windows 10 taskbar (dark). @SHARE@ is filled in at start. */
+
+* {
+	font-family: "Segoe UI", "Selawik", "Noto Sans", "DejaVu Sans", sans-serif;
+	font-size: 12px;
+	border: none;
+	border-radius: 0;
+	min-height: 0;
+	box-shadow: none;
+	text-shadow: none;
+}
+
+window#waybar {
+	background-color: rgba(16, 16, 16, 0.95);
+	color: #ffffff;
+}
+
+tooltip {
+	background-color: #2b2b2b;
+	border: 1px solid #767676;
+}
+
+tooltip label {
+	color: #ffffff;
+	padding: 2px 4px;
+}
+
+/* Icon-only buttons: the picture is the background, the label is a space. */
+#custom-start,
+#custom-taskview,
+#battery,
+#network,
+#pulseaudio,
+#custom-notifications {
+	min-width: 48px;
+	padding: 0;
+	margin: 0;
+	color: transparent;
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 16px 16px;
+}
+
+#battery,
+#network,
+#pulseaudio {
+	min-width: 30px;
+}
+
+#custom-start {
+	background-image: url("@SHARE@/icons/start.svg");
+}
+
+#custom-start:hover {
+	background-image: url("@SHARE@/icons/start-hover.svg");
+	background-color: rgba(255, 255, 255, 0.08);
+}
+
+#custom-search {
+	min-width: 270px;
+	padding: 0 12px 0 40px;
+	background-color: #f3f3f3;
+	background-image: url("@SHARE@/icons/search.svg");
+	background-repeat: no-repeat;
+	background-position: 13px center;
+	background-size: 16px 16px;
+	color: #6b6b6b;
+	font-size: 14px;
+	border: 1px solid #f3f3f3;
+}
+
+#custom-search:hover {
+	background-color: #ffffff;
+	border-color: #0078d7;
+}
+
+#custom-taskview {
+	background-image: url("@SHARE@/icons/taskview.svg");
+	background-size: 20px 20px;
+}
+
+#custom-start:hover,
+#custom-taskview:hover,
+#battery:hover,
+#network:hover,
+#pulseaudio:hover,
+#language:hover,
+#clock:hover,
+#custom-notifications:hover,
+#tray:hover {
+	background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Open windows */
+#taskbar button {
+	min-width: 48px;
+	padding: 0;
+	margin: 0;
+	color: #ffffff;
+	background: transparent;
+	border-bottom: 2px solid transparent;
+}
+
+#taskbar button:hover {
+	background-color: rgba(255, 255, 255, 0.1);
+}
+
+#taskbar button.active {
+	background-color: rgba(255, 255, 255, 0.14);
+	border-bottom: 2px solid #76b9ed;
+}
+
+#taskbar button.minimized {
+	border-bottom: 2px solid rgba(118, 185, 237, 0.5);
+}
+
+/* Notification area */
+#tray {
+	padding: 0 6px;
+}
+
+#battery {
+	background-image: url("@SHARE@/icons/battery.svg");
+	background-size: 20px 20px;
+}
+
+#battery.warning {
+	background-image: url("@SHARE@/icons/battery-low.svg");
+}
+
+#battery.critical {
+	background-image: url("@SHARE@/icons/battery-critical.svg");
+}
+
+#battery.charging,
+#battery.plugged {
+	background-image: url("@SHARE@/icons/battery-charging.svg");
+}
+
+#network {
+	background-image: url("@SHARE@/icons/wifi.svg");
+}
+
+#network.ethernet {
+	background-image: url("@SHARE@/icons/ethernet.svg");
+}
+
+#network.disconnected,
+#network.linked {
+	background-image: url("@SHARE@/icons/network-off.svg");
+}
+
+#pulseaudio {
+	background-image: url("@SHARE@/icons/volume.svg");
+}
+
+#pulseaudio.muted {
+	background-image: url("@SHARE@/icons/volume-muted.svg");
+}
+
+#language {
+	padding: 0 8px;
+	min-width: 28px;
+}
+
+#clock {
+	padding: 0 8px;
+	min-width: 72px;
+	font-size: 12px;
+}
+
+#custom-notifications {
+	min-width: 40px;
+	background-image: url("@SHARE@/icons/notifications.svg");
+}
+
+/* Thin "show desktop" strip at the far right */
+#custom-desktop {
+	min-width: 5px;
+	padding: 0;
+	color: transparent;
+	border-left: 1px solid #5a5a5a;
+}
