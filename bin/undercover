@@ -279,9 +279,11 @@ show_shell() {
 
 # ---------------------------------------------------------------- our desktop
 wallpaper_file() {
-	local png=$SHARE/wallpaper/undercover.png cache
+	local jpg=$SHARE/wallpaper/wallpaper.jpg png=$SHARE/wallpaper/undercover.png cache
 	if [[ -n $UNDERCOVER_WALLPAPER && -r $UNDERCOVER_WALLPAPER ]]; then
 		readlink -f -- "$UNDERCOVER_WALLPAPER"
+	elif [[ -r $jpg ]]; then
+		printf '%s\n' "$jpg"
 	elif [[ -r $png ]]; then
 		printf '%s\n' "$png"
 	else # running from the source tree: build it once

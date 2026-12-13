@@ -35,7 +35,7 @@ uruchamiana jako `qs -p`, więc nie dotyka Twoich configów Quickshella.
 | Jeden pulpit | Windows nie ma obszarów roboczych, więc wszystkie okna przychodzą na obszar otwarty w chwili włączenia. Kliknięcie na pasku zadań przenosi okno do Ciebie zamiast przełączać obszar; nowe okna wysłane regułami gdzie indziej też trafiają tutaj; przełączenie obszaru (skrótem albo przez aplikację proszącą o fokus) zabiera jego okna na ten pulpit. Okna z obszarów specjalnych (scratchpady) przychodzą po kliknięciu. `undercover off` odsyła każde okno tam, skąd przyszło |
 | Okna | biały pasek tytułu z ─ □ ✕ (wtyczka hyprbars, jeśli jest zainstalowana), brak przerw, kwadratowe rogi, ramka 1 px #0078D7, cień, bez rozmycia i animacji; efekty wtyczek borders-plus-plus i dynamic-cursors są wyłączane na ten czas |
 | Kursor | dołączony motyw `undercover-cursors` w stylu Windows (albo zainstalowany motyw typu `Windows-10`/`We10X`) |
-| Tapeta | własna grafika w stylu tapety Windows 10, ikona Kosza na pulpicie |
+| Tapeta | `share/undercover/wallpaper/wallpaper.jpg`, jeśli jest; bez niej własna grafika w stylu tapety Windows 10. Na pulpicie ikona Kosza |
 
 ## Czego nie rusza
 
@@ -130,4 +130,6 @@ Windows albo pasków tytułu, przypięte aplikacje i kafelki menu Start.
 
 ## Licencja
 
-MIT. Tapeta i ikony to własne rysunki z tego repozytorium.
+MIT. Ikony, kursory i zapasowa tapeta (`undercover.svg`) to własne rysunki z tego
+repozytorium. `wallpaper.jpg` to tapeta Windows 10 firmy Microsoft: nie jest objęta
+licencją MIT i nie należy jej publikować razem z repozytorium.
