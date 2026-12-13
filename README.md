@@ -1,135 +1,139 @@
 # undercover
 
-Jedna komenda zmienia sesję Hyprland w coś, co z daleka wygląda jak Windows 10.
-Druga przywraca wszystko, tak jak `kali-undercover` w Kali Linux.
+One command turns a Hyprland session into something that looks like Windows 10
+from across the room. A second one puts everything back, like `kali-undercover`
+does on Kali Linux.
 
 ```
-undercover          # włącz albo wyłącz
+undercover          # switch on or off
 undercover on
 undercover off
 undercover status
 ```
 
-Działa na **Arch** i na **Artix** (dinit, OpenRC, runit, s6). Nie korzysta z
-żadnego menedżera usług: wszystko dzieje się w sesji użytkownika. Menu
-zasilania używa `loginctl`, które jest i w systemd, i w elogind.
+It works on **Arch** and on **Artix** (dinit, OpenRC, runit, s6). No service
+manager is used: everything happens in the user session. The power menu uses
+`loginctl`, which both systemd and elogind provide.
 
-## Co się zmienia
+## What changes
 
-| Element | Jak |
+The whole desktop is drawn by undercover's own Quickshell config
+(`/usr/share/undercover/shell`), started with `qs -p`, so your Quickshell
+configs are not touched.
+
+| Part | How |
 | --- | --- |
-Cały pulpit rysuje własna powłoka w Quickshellu (`/usr/share/undercover/shell`),
-uruchamiana jako `qs -p`, więc nie dotyka Twoich configów Quickshella.
+| Taskbar | Start, the "Type here to search" box, Task View, pinned and running apps (underline, live window previews on hover, a jump list on right click, middle click opens a new window), a tray with hidden icons, network, volume (mouse wheel), battery, keyboard layout (e.g. POL/PL), clock with date, Action Center with a counter, the "show desktop" strip |
+| Start menu | an icon rail that expands with labels, an A–Z list with letter headers and an alphabet grid, "Productivity" and "Explore" tiles with a live calendar tile, power (Sleep, Shut down, Restart) and account (Lock) menus. A tap on the Windows key opens it too |
+| Search | the Windows 10 pane: All/Apps/Documents/Web tabs, "Best match", details with app actions, "Search the web" (Bing) |
+| Action Center | notifications grouped by app, quick actions (network, Bluetooth, focus assist, night light, screen snip, battery saver...), brightness |
+| Flyouts | calendar with clock, volume, network (Wi-Fi list with connecting), battery |
+| Notifications | its own notification server with Windows 10 toasts in the bottom right corner |
+| Task View | live previews of all windows |
+| Admin password | a "User Account Control" dialog as the polkit agent |
+| Window layout | windows float and overlap, each with its own size and place, the way a person would leave them (no fixed grid, no even gaps); new windows too. Windows that already floated (dialogs, your own rules) are left alone. `undercover off` tiles them again |
+| One desktop | Windows has no workspaces, so all windows come to the workspace that was open when undercover started. A taskbar click brings the window to you instead of switching workspaces; new windows sent elsewhere by rules come here too; switching to another workspace (by a key bind or an app asking for focus) brings its windows to this desktop. Windows on special workspaces (scratchpads) come when clicked. `undercover off` sends every window back where it came from |
+| Windows | a white title bar with ─ □ ✕ (the hyprbars plugin, when installed), no gaps, square corners, a 1 px #0078D7 border, a shadow, no blur and no animations; the effects of the borders-plus-plus and dynamic-cursors plugins are turned off meanwhile |
+| Cursor | the bundled Windows-style `undercover-cursors` theme (or an installed theme like `Windows-10`/`We10X`) |
+| Wallpaper | `share/undercover/wallpaper/wallpaper.jpg` when present; otherwise a built-in drawing in the style of the Windows 10 wallpaper. A Recycle Bin icon on the desktop |
 
-| Element | Jak |
-| --- | --- |
-| Pasek zadań | Start, pole „Type here to search”, Task View, przypięte i otwarte aplikacje (podkreślenie, podgląd okien na żywo po najechaniu, lista skoków pod prawym przyciskiem, środkowy klik otwiera nowe okno), zasobnik z ukrytymi ikonami, sieć, głośność (kółko myszy), bateria, układ klawiatury (np. POL/PL), zegar z datą, Centrum akcji z licznikiem, pasek „pokaż pulpit” |
-| Menu Start | szyna z ikonami (rozwija się z podpisami), lista A–Z z nagłówkami liter i siatką alfabetu, kafelki „Productivity” i „Explore” z kafelkiem kalendarza na żywo, menu zasilania (Sleep, Shut down, Restart) i konta (Lock). Otwiera je też samo stuknięcie klawisza Windows |
-| Wyszukiwanie | panel jak w Windows 10: karty All/Apps/Documents/Web, „Best match”, szczegóły z akcjami aplikacji, „Search the web” (Bing) |
-| Centrum akcji | powiadomienia pogrupowane według aplikacji, szybkie akcje (sieć, Bluetooth, tryb skupienia, światło nocne, wycinek ekranu, oszczędzanie baterii...), jasność |
-| Wysuwane panele | kalendarz z zegarem, głośność, sieć (lista Wi-Fi z łączeniem), bateria |
-| Powiadomienia | własny serwer powiadomień z dymkami Windows 10 w prawym dolnym rogu |
-| Task View | podglądy wszystkich okien na żywo |
-| Hasło administratora | okno „Kontrola konta użytkownika” jako agent polkit |
-| Układ okien | okna pływają i nachodzą na siebie, każde ma własny rozmiar i miejsce, jak zostawiłby je człowiek (bez stałej siatki ani równych odstępów); nowe okna też. Okna, które już pływały (dialogi, Twoje reguły), zostają nietknięte. `undercover off` z powrotem je kafelkuje |
-| Jeden pulpit | Windows nie ma obszarów roboczych, więc wszystkie okna przychodzą na obszar otwarty w chwili włączenia. Kliknięcie na pasku zadań przenosi okno do Ciebie zamiast przełączać obszar; nowe okna wysłane regułami gdzie indziej też trafiają tutaj; przełączenie obszaru (skrótem albo przez aplikację proszącą o fokus) zabiera jego okna na ten pulpit. Okna z obszarów specjalnych (scratchpady) przychodzą po kliknięciu. `undercover off` odsyła każde okno tam, skąd przyszło |
-| Okna | biały pasek tytułu z ─ □ ✕ (wtyczka hyprbars, jeśli jest zainstalowana), brak przerw, kwadratowe rogi, ramka 1 px #0078D7, cień, bez rozmycia i animacji; efekty wtyczek borders-plus-plus i dynamic-cursors są wyłączane na ten czas |
-| Kursor | dołączony motyw `undercover-cursors` w stylu Windows (albo zainstalowany motyw typu `Windows-10`/`We10X`) |
-| Tapeta | `share/undercover/wallpaper/wallpaper.jpg`, jeśli jest; bez niej własna grafika w stylu tapety Windows 10. Na pulpicie ikona Kosza |
+## What it leaves alone
 
-## Czego nie rusza
+**None of your configuration files.** It does not change `hyprland.conf`/`hyprland.lua`,
+`gsettings`/dconf, your Quickshell configs or anything else.
 
-**Żadnych Twoich plików konfiguracyjnych.** Nie zmienia `hyprland.conf`/`hyprland.lua`,
-`gsettings`/dconf, configów Quickshella ani niczego innego.
+- Hyprland options are changed only in the running session. With a Lua config
+  (Hyprland ≥ 0.55) this goes through `hyprctl eval`: the previous values are
+  kept in Hyprland's memory and put back by `undercover off`. The Windows key
+  bind it adds is removed through its own handle, so your SUPER binds stay.
+  With a classic (hyprlang) config the changes go through `hyprctl keyword`,
+  and `undercover off` runs `hyprctl reload config-only`.
+- The hyprbars plugin is loaded with `hyprctl plugin load` only while undercover
+  is on and unloaded by `off`. If you already use it, undercover keeps your
+  title bars.
+- Windows minimized from the taskbar go to the special workspace
+  `special:uc_min`, and `undercover off` brings them back.
+- State is kept in `$XDG_RUNTIME_DIR/undercover/` (tmpfs), so it is gone after
+  logging out.
 
-- Opcje Hyprlanda są zmieniane tylko w działającej sesji. W trybie Lua
-  (Hyprland ≥ 0.55) idą przez `hyprctl eval`: poprzednie wartości są
-  zapamiętywane w pamięci Hyprlanda i odtwarzane przy `undercover off`. Dodany
-  skrót klawisza Windows jest usuwany przez jego własny uchwyt, więc Twoje
-  skróty na SUPER zostają. W klasycznym configu (hyprlang) zmiany idą przez
-  `hyprctl keyword`, a `undercover off` robi `hyprctl reload config-only`.
-- Wtyczka hyprbars jest ładowana przez `hyprctl plugin load` tylko na czas
-  działania i wyładowywana przy `off`. Jeśli masz ją już włączoną, undercover
-  zostawia Twoje paski tytułu.
-- Okna zminimalizowane z paska zadań trafiają na specjalny obszar roboczy
-  `special:uc_min`, a `undercover off` przenosi je z powrotem.
-- Stan trzymany jest w `$XDG_RUNTIME_DIR/undercover/` (tmpfs), więc znika po wylogowaniu.
+## What happens to your current bar (Quickshell and so on)
 
-## Co się dzieje z obecnym paskiem (Quickshell itp.)
+`undercover on` looks for processes that draw layers on the screen
+(`hyprctl layers`): Quickshell, another Waybar, ags, eww, hyprpaper, swww and the
+like, plus notification daemons (mako, dunst, swaync, fnott). For each one it
+saves the command line, working directory and environment from `/proc`, then
+stops it. `undercover off` starts them again with the same data. For example,
+`qs -c ~/.config/quickshell/…` comes back exactly as Hyprland started it.
 
-`undercover on` szuka procesów, które rysują warstwy na ekranie (`hyprctl layers`):
-Quickshell, inny Waybar, ags, eww, hyprpaper, swww i podobne. Do tego dochodzą
-demony powiadomień (mako, dunst, swaync, fnott). Dla każdego zapisuje polecenie,
-katalog roboczy i środowisko z `/proc`, a potem go zatrzymuje.
-`undercover off` uruchamia je ponownie z tymi samymi danymi. Na przykład
-`qs -c ~/.config/quickshell/…` wraca dokładnie tak, jak go uruchomił Hyprland.
+Processes run as services (`systemd --user`, dinit, runit, s6) are not killed,
+because the service manager could start them a second time. undercover prints
+a message and leaves them alone. A process counts as a service when its parent
+is a service manager and, on systemd, only when it also has its own
+`*.service` cgroup. Orphans adopted by `systemd --user` or by init (dinit/runit
+as PID 1 on Artix) are not services, and neither are the processes that
+`undercover off` restored.
 
-Procesów uruchomionych jako usługi (`systemd --user`, dinit, runit, s6)
-undercover nie zabija, bo menedżer mógłby uruchomić je drugi raz. Wypisuje
-wtedy komunikat i zostawia je w spokoju. Za usługę uznaje proces, którego
-rodzicem jest menedżer usług, a w systemd dodatkowo tylko taki, który ma
-własną cgroupę `*.service`. Osierocone procesy przejęte przez `systemd --user`
-albo przez init (dinit/runit jako PID 1 na Artix) nie są usługami. Nie są nimi
-też procesy przywrócone przez `undercover off`.
-
-## Instalacja
+## Installation
 
 ```
 git clone <repo> undercover && cd undercover
 makepkg -si
 ```
 
-Bez pakietu: `make && sudo make install` (albo `make PREFIX=$HOME/.local install`).
-Można też uruchomić prosto z katalogu repozytorium: `./bin/undercover`.
+Without a package: `make && sudo make install` (or `make PREFIX=$HOME/.local install`).
+It also runs straight from the repository: `./bin/undercover`.
 
-Zależności: `hyprland quickshell jq procps-ng util-linux xdg-utils`; do budowy
-`librsvg` i `python`. Opcjonalnie: `ttf-selawik` z AUR (otwarty odpowiednik
-czcionki Segoe UI), hyprbars z `hyprland-plugins` (przez `hyprpm`), `networkmanager`,
+Dependencies: `hyprland quickshell jq procps-ng util-linux xdg-utils`; to build,
+`librsvg` and `python`. Optional: `ttf-selawik` from the AUR (an open font close
+to Segoe UI), hyprbars from `hyprland-plugins` (through `hyprpm`), `networkmanager`,
 `brightnessctl`, `grim` + `slurp` + `wl-clipboard`, `hyprsunset`,
-`power-profiles-daemon`, `pavucontrol` oraz `elogind` na Artix.
+`power-profiles-daemon`, `pavucontrol`, and `elogind` on Artix.
 
-## Skrót klawiszowy
+## Key binding
 
-undercover celowo nie dopisuje niczego do Twojego configu. Jeśli chcesz mieć
-skrót, dodaj go sam.
+undercover does not add anything to your config on purpose. If you want a
+shortcut, add it yourself.
 
-Hyprland z configiem Lua:
+Hyprland with a Lua config:
 
 ```lua
 hl.bind("SUPER + CTRL + U", hl.dsp.exec_cmd("undercover"))
 ```
 
-Klasyczny `hyprland.conf`:
+Classic `hyprland.conf`:
 
 ```
 bind = SUPER CTRL, U, exec, undercover
 ```
 
-Jest też wpis „Undercover” w menu aplikacji. Inne polecenia, przydatne do
-własnych skrótów: `undercover start-menu`, `undercover search`, `undercover action-center`.
+There is also an "Undercover" entry in the application menu. Other commands,
+handy for your own shortcuts: `undercover start-menu`, `undercover search`,
+`undercover action-center`.
 
-## Ustawienia
+## Settings
 
-Wszystko jest opcjonalne. Skopiuj `/usr/share/doc/undercover/undercover.conf.example`
-do `~/.config/undercover/undercover.conf`. Można tam ustawić m.in.: procesy, których
-nie ukrywać (`UNDERCOVER_KEEP`), własną tapetę, motywy, wyłączenie klawisza
-Windows albo pasków tytułu, przypięte aplikacje i kafelki menu Start.
+Everything is optional. Copy `/usr/share/doc/undercover/undercover.conf.example`
+to `~/.config/undercover/undercover.conf`. Among other things you can set there:
+processes not to hide (`UNDERCOVER_KEEP`), your own wallpaper, themes, turning
+off the Windows key, title bars, floating windows or the single desktop, and
+the pinned apps and Start menu tiles.
 
-## Ograniczenia
+## Limitations
 
-- Bez wtyczki hyprbars okna nie mają paska tytułu.
-- Nie ma ekranu blokady w stylu Windows: „Lock” uruchamia `loginctl lock-session`,
-  czyli Twój zwykły hyprlock.
-- Jeśli Twój Quickshell jest usługą, a nie zwykłym procesem, zostaje włączony
-  i zajmuje serwer powiadomień oraz agenta polkit. Wtedy dymki i okno UAC
-  undercover nie działają.
-- Już otwarte aplikacje GTK/Qt zachowują swój motyw. Motyw `GTK_THEME` dostają
-  tylko aplikacje uruchomione z menu Start, i tylko jeśli taki motyw jest zainstalowany.
-- Skrót klawisza Windows w configu hyprlang: przy `off` config jest przeładowywany
-  w całości, więc ponownie wykonają się linie `exec=` (nie `exec-once=`).
+- Without the hyprbars plugin windows have no title bar.
+- There is no Windows-style lock screen: "Lock" runs `loginctl lock-session`,
+  which is your usual hyprlock.
+- If your Quickshell runs as a service rather than a plain process, it stays on
+  and holds the notification server and the polkit agent. undercover's toasts
+  and UAC dialog do not work then.
+- GTK/Qt apps that are already open keep their theme. The `GTK_THEME` theme only
+  reaches apps started from the Start menu, and only when such a theme is installed.
+- The Windows key bind with a hyprlang config: `off` reloads the whole config,
+  so `exec=` lines (not `exec-once=`) run again.
 
-## Licencja
+## License
 
-MIT. Ikony, kursory i zapasowa tapeta (`undercover.svg`) to własne rysunki z tego
-repozytorium. `wallpaper.jpg` to tapeta Windows 10 firmy Microsoft: nie jest objęta
-licencją MIT i nie należy jej publikować razem z repozytorium.
+MIT. The icons, cursors and the fallback wallpaper (`undercover.svg`) are
+original drawings from this repository. `wallpaper.jpg` is Microsoft's
+Windows 10 wallpaper: it is not covered by the MIT license and should not be
+published with the repository.
