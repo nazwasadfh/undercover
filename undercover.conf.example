@@ -30,8 +30,8 @@
 # 0: no desktop widgets in undercover's own macOS desktop.
 #UNDERCOVER_WIDGETS=1
 
-# 1: a tap on the Windows key opens the start menu (Spotlight on macOS;
-# in hackermode the launcher is on Super+E instead).
+# 1: Super+E opens the start menu (Spotlight on macOS, the launcher in
+# hackermode).
 #UNDERCOVER_START_KEY=1
 
 # 1: light Windows title bars with minimize / maximize / close (the traffic

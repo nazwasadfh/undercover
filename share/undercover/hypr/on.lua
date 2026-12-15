@@ -155,13 +155,9 @@ for _, bind in ipairs(U.binds or {}) do
 end
 U.binds = {}
 if @START_KEY@ then
-	if PROFILE == "hackermode" then
-		-- the launcher: Super+E (Super alone stays the user's)
-		U.binds[#U.binds + 1] = hl.bind("SUPER + E", hl.dsp.exec_cmd(@START_CMD@))
-	else
-		-- Tapping the Windows key opens the start menu, as on Windows.
-		U.binds[#U.binds + 1] = hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(@START_CMD@), { release = true })
-	end
+	-- Super+E opens the start menu (Spotlight on macOS, the launcher in
+	-- hackermode); Super alone stays the user's.
+	U.binds[#U.binds + 1] = hl.bind("SUPER + E", hl.dsp.exec_cmd(@START_CMD@))
 end
 
 -- No gaps on any workspace. A rule for the same selector replaces the user's

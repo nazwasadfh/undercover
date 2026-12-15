@@ -133,7 +133,7 @@ configs are not touched.
 | Part | How |
 | --- | --- |
 | Taskbar | Start, the "Type here to search" box, Task View, pinned and running apps (underline, live window previews on hover, a jump list on right click, middle click opens a new window), a tray with hidden icons, network, volume (mouse wheel), battery, keyboard layout (e.g. POL/PL), clock with date, Action Center with a counter, the "show desktop" strip |
-| Start menu | an icon rail that expands with labels, an A–Z list with letter headers and an alphabet grid, "Productivity" and "Explore" tiles with a live calendar tile, power (Sleep, Shut down, Restart) and account (Lock) menus. A tap on the Windows key opens it too |
+| Start menu | an icon rail that expands with labels, an A–Z list with letter headers and an alphabet grid, "Productivity" and "Explore" tiles with a live calendar tile, power (Sleep, Shut down, Restart) and account (Lock) menus. Super+E opens it too |
 | Search | the Windows 10 pane: All/Apps/Documents/Web tabs, "Best match", details with app actions, "Search the web" (Bing) |
 | Action Center | notifications grouped by app, quick actions (network, Bluetooth, focus assist, night light, screen snip, battery saver...), brightness |
 | Flyouts | calendar with clock, volume, network (Wi-Fi list with connecting), battery |
@@ -153,7 +153,7 @@ configs are not touched.
 
 - Hyprland options are changed only in the running session. With a Lua config
   (Hyprland ≥ 0.55) this goes through `hyprctl eval`: the previous values are
-  kept in Hyprland's memory and put back by `undercover off`. The Windows key
+  kept in Hyprland's memory and put back by `undercover off`. The Super+E
   bind it adds is removed through its own handle, so your SUPER binds stay.
   With a classic (hyprlang) config the changes go through `hyprctl keyword`,
   and `undercover off` runs `hyprctl reload config-only`.
@@ -225,7 +225,7 @@ handy for your own shortcuts: `undercover start-menu`, `undercover search`,
 Everything is optional. Copy `/usr/share/doc/undercover/undercover.conf.example`
 to `~/.config/undercover/undercover.conf`. Among other things you can set there:
 processes not to hide (`UNDERCOVER_KEEP`), your own wallpaper, themes, turning
-off the Windows key, title bars, floating windows or the single desktop, and
+off the Super+E bind, title bars, floating windows or the single desktop, and
 the pinned apps and Start menu tiles.
 
 ## Limitations
@@ -238,7 +238,7 @@ the pinned apps and Start menu tiles.
   and UAC dialog do not work then.
 - GTK/Qt apps that are already open keep their theme. The `GTK_THEME` theme only
   reaches apps started from the Start menu, and only when such a theme is installed.
-- The Windows key bind with a hyprlang config: `off` reloads the whole config,
+- The Super+E bind with a hyprlang config: `off` reloads the whole config,
   so `exec=` lines (not `exec-once=`) run again.
 
 ## Wallpapers

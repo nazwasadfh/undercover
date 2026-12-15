@@ -618,11 +618,7 @@ hypr_on() {
 	legacy)
 		local batch
 		batch=$(legacy_lines on | sed 's/^/keyword /' | paste -sd ';')
-		if $start_key && [[ $PROFILE == hackermode ]]; then
-			batch+=";keyword bind SUPER, E, exec, $start_cmd"
-		elif $start_key; then
-			batch+=";keyword bindr SUPER, SUPER_L, exec, $start_cmd"
-		fi
+		$start_key && batch+=";keyword bind SUPER, E, exec, $start_cmd"
 		hyprctl --batch "$batch" >/dev/null
 		;;
 	esac
