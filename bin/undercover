@@ -41,6 +41,7 @@ CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/undercover/undercover.conf
 : "${UNDERCOVER_PINNED:=}"
 : "${UNDERCOVER_TILES:=}"
 : "${UNDERCOVER_MACSHELL:=auto}"
+: "${UNDERCOVER_RECORDERS:=wf-recorder wl-screenrec}"
 # shellcheck source=/dev/null
 [[ -r $CONFIG_FILE ]] && . "$CONFIG_FILE"
 
@@ -423,6 +424,7 @@ start_desktop() {
 		UNDERCOVER_FLOATED="$STATE/floated"
 		UNDERCOVER_ONE_DESKTOP="$UNDERCOVER_ONE_DESKTOP"
 		UNDERCOVER_GATHERED="$STATE/gathered"
+		UNDERCOVER_RECORDERS="$UNDERCOVER_RECORDERS"
 	)
 	# apps started from the start menu inherit a Windows-like GTK theme
 	[[ -n $gtk ]] && env+=(GTK_THEME="$gtk")
@@ -891,13 +893,68 @@ cmd_ipc() {
 	"$qs" -p "$SHELL_DIR" ipc call undercover "$@" >/dev/null 2>&1
 }
 
+# ---------------------------------------------------------------- recordings
+# A screen recording started from your own shell (illogical-impulse's
+# record.sh runs wf-recorder) goes on while undercover is on, after that
+# shell is hidden; the desktop shows it and this stops it.
+
+# The file a recorder writes to, from its command line (-f FILE, --file=FILE,
+# --filename FILE), made absolute with its working directory.
+recording_file() { # $1: pid
+	local -a argv
+	local i a file=
+	mapfile -d '' argv <"/proc/$1/cmdline" 2>/dev/null || return 1
+	for ((i = 1; i < ${#argv[@]}; i++)); do
+		a=${argv[i]}
+		case $a in
+		-f | --file | --filename) file=${argv[i + 1]:-} ;;
+		--file=* | --filename=*) file=${a#*=} ;;
+		-f?*) file=${a#-f} ;;
+		esac
+	done
+	[[ -n $file ]] || return 1
+	[[ $file == /* ]] || file=$(readlink "/proc/$1/cwd")/${file#./}
+	printf '%s\n' "$file"
+}
+
+# Stop it the way Ctrl+C does, so the file is finished, and say where it is.
+cmd_stop_recording() {
+	local comm pid i alive file
+	local -a pids=() files=()
+	for comm in $UNDERCOVER_RECORDERS; do
+		for pid in $(pgrep -u "$UID" -x "$comm"); do
+			pids+=("$pid")
+			file=$(recording_file "$pid") && files+=("$file")
+		done
+	done
+	((${#pids[@]})) || die "no screen recording is running"
+	kill -INT "${pids[@]}" 2>/dev/null
+	# give it time to write the end of the file (up to 10 s)
+	for ((i = 0; i < 100; i++)); do
+		alive=0
+		for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && alive=1; done
+		((alive)) || break
+		sleep 0.1
+	done
+	((alive)) && say "the recorder is still finishing the file"
+	((${#files[@]})) && printf '%s\n' "${files[@]}"
+	if have notify-send; then
+		if ((${#files[@]})); then
+			notify-send -a Recorder -i media-record "Recording saved" "$(printf '%s\n' "${files[@]}")" &
+		else
+			notify-send -a Recorder -i media-record "Recording stopped" &
+		fi
+	fi
+	return 0
+}
+
 usage() {
 	cat <<EOF
 $PROG $VERSION: make Hyprland look like Windows, and back again
 
 usage: $PROG --PROFILE [on|off|toggle]
        $PROG [off]      (while it is on: switch it off, no profile needed)
-       $PROG status|start-menu|search|action-center|launchpad
+       $PROG status|start-menu|search|action-center|launchpad|stop-recording
        $PROG wallpaper FILE
 
 profiles:
@@ -918,6 +975,8 @@ commands:
   launchpad        open or close Launchpad (macOS)
   action-center    open or close the Action Center / notification centre
   wallpaper FILE   show another wallpaper until off
+  stop-recording   stop a screen recording (wf-recorder, e.g. started from
+                   illogical-impulse) and save the file
   help             show this text
 
 Settings: $CONFIG_FILE (see /usr/share/doc/undercover/undercover.conf.example)
@@ -992,5 +1051,6 @@ wallpaper)
 	cmd_ipc setWallpaper "$(readlink -f -- "$ARG")"
 	;;
 action-center) cmd_ipc toggleActionCenter ;;
+stop-recording) cmd_stop_recording ;;
 *) say "unknown command: $CMD"; usage >&2; exit 2 ;;
 esac

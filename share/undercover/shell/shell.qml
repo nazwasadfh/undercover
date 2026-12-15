@@ -80,10 +80,20 @@ ShellRoot {
 	}
 
 	// macOS, with MacShell (github.com/0-ss/MacShell) drawing the desktop:
-	// only the wallpaper is ours
+	// only the wallpaper is ours, and a pill while a screen recording runs
 	Variants {
 		model: Theme.macshell ? shell.screens : []
-		delegate: Wallpaper {}
+		delegate: Scope {
+			id: macshell
+			required property var modelData
+
+			Wallpaper {
+				modelData: macshell.modelData
+			}
+			RecordingPill {
+				modelData: macshell.modelData
+			}
+		}
 	}
 
 	// macOS, our own

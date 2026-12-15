@@ -10,6 +10,10 @@
 # Notification daemons to stop while undercover (the taskbar has its own).
 #UNDERCOVER_NOTIFY_DAEMONS="mako dunst swaync fnott"
 
+# Screen recorders to show (with a stop button) while undercover, e.g. the
+# wf-recorder that illogical-impulse's record.sh starts; empty: none.
+#UNDERCOVER_RECORDERS="wf-recorder wl-screenrec"
+
 # Own wallpaper instead of the profile's built-in one (for every profile).
 #UNDERCOVER_WALLPAPER="$HOME/Pictures/win10.jpg"
 

@@ -182,6 +182,27 @@ is a service manager and, on systemd, only when it also has its own
 as PID 1 on Artix) are not services, and neither are the processes that
 `undercover off` restored.
 
+### Screen recordings (illogical-impulse)
+
+A recording you started from your own shell keeps going when undercover hides
+that shell. In illogical-impulse that is the recorder overlay, the bar's
+record button or Super+Shift+R, which all run `record.sh` and so
+`wf-recorder`. While it runs, undercover's desktop shows it with the time so
+far, and a click stops it:
+
+- Windows 10 and 11: a red dot with the time in the notification area;
+- macOS: the stop button in the menu bar, or with MacShell a small pill under
+  its menu bar;
+- hackermode: `REC 0:42` in the bar.
+
+`undercover stop-recording` does the same from a terminal or a key bind. It
+stops the recorder the way Ctrl+C does, so the file is finished, prints where
+the file is and sends a "Recording saved" notification. illogical-impulse's own
+keys still work too: with its shell hidden they fall back to `record.sh`,
+which stops a running recording. Nothing in illogical-impulse is changed. The
+recorders it looks for are set in `UNDERCOVER_RECORDERS` (default:
+`wf-recorder wl-screenrec`).
+
 ## Installation
 
 ```
@@ -218,7 +239,7 @@ bind = SUPER CTRL, U, exec, undercover --win11
 There is also an "Undercover" entry in the application menu (Windows 10, with
 a Windows 11 action in its right-click menu). Other commands,
 handy for your own shortcuts: `undercover start-menu`, `undercover search`,
-`undercover action-center`, `undercover launchpad`.
+`undercover action-center`, `undercover launchpad`, `undercover stop-recording`.
 
 ## Settings
 

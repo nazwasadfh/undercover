@@ -266,6 +266,43 @@ PanelWindow {
 		height: parent.height
 		spacing: 2
 
+		// a screen recording from your own shell (wf-recorder): the stop
+		// button macOS shows while recording
+		BarItem {
+			id: recItem
+			visible: Recorder.active
+			width: recRow.implicitWidth + 14
+			onClicked: Recorder.stop()
+			Row {
+				id: recRow
+				anchors.centerIn: parent
+				spacing: 5
+				Rectangle {
+					anchors.verticalCenter: parent.verticalCenter
+					width: 15
+					height: 15
+					radius: 7.5
+					color: "transparent"
+					border.width: 1.5
+					border.color: Theme.mBarText
+					opacity: Recorder.stopping ? 0.4 : 1
+					Rectangle {
+						anchors.centerIn: parent
+						width: 5
+						height: 5
+						radius: 1
+						color: Theme.mBarText
+					}
+				}
+				MText {
+					anchors.verticalCenter: parent.verticalCenter
+					text: Recorder.elapsed
+					color: Theme.mBarText
+					font.features: { "tnum": 1 }
+				}
+			}
+		}
+
 		// menu extras: the apps' tray icons
 		Repeater {
 			model: SystemTray.items.values

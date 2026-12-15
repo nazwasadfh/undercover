@@ -166,6 +166,47 @@ PanelWindow {
 			}
 		}
 
+		// A screen recording from your own shell (wf-recorder): a click stops it
+		BarButton {
+			id: recButton
+			anchors.verticalCenter: parent.verticalCenter
+			visible: Recorder.active
+			width: recRow.implicitWidth + 16
+			height: 40
+			onClicked: Recorder.stop()
+			Row {
+				id: recRow
+				anchors.centerIn: parent
+				spacing: 6
+				Rectangle {
+					anchors.verticalCenter: parent.verticalCenter
+					width: 12
+					height: 12
+					radius: 6
+					color: "#c42b1c"
+					opacity: Recorder.stopping ? 0.4 : 1
+					Rectangle {
+						anchors.centerIn: parent
+						width: 4
+						height: 4
+						radius: 1
+						color: "#ffffff"
+					}
+				}
+				FText {
+					anchors.verticalCenter: parent.verticalCenter
+					text: Recorder.elapsed
+					font.pixelSize: 12
+					font.features: { "tnum": 1 }
+				}
+			}
+			Tooltip {
+				target: recButton
+				show: recButton.hovered
+				text: Recorder.stopping ? "Saving the recording…" : "Recording " + Recorder.elapsed + "\nSelect to stop recording"
+			}
+		}
+
 		BarButton {
 			id: langButton
 			anchors.verticalCenter: parent.verticalCenter

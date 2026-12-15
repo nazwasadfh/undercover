@@ -174,6 +174,45 @@ PanelWindow {
 				}
 			}
 		}
+		// a screen recording from your own shell (wf-recorder): a click stops it
+		Rectangle {
+			id: rec
+			visible: Recorder.active
+			anchors.verticalCenter: parent.verticalCenter
+			width: recRow.implicitWidth + 16
+			height: 20
+			color: recArea.containsMouse ? Theme.hAccentSoft : Theme.hAccentFaint
+			border.width: 1
+			border.color: Theme.hRed
+			Row {
+				id: recRow
+				anchors.centerIn: parent
+				spacing: 7
+				Rectangle {
+					anchors.verticalCenter: parent.verticalCenter
+					width: 6
+					height: 6
+					color: Theme.hRed
+					SequentialAnimation on opacity {
+						running: rec.visible && !Recorder.stopping
+						loops: Animation.Infinite
+						NumberAnimation { to: 0.2; duration: 600 }
+						NumberAnimation { to: 1; duration: 600 }
+					}
+				}
+				HText {
+					text: Recorder.stopping ? "SAVING" : (recArea.containsMouse ? "STOP " : "REC  ") + Recorder.elapsed
+					color: Theme.hBright
+					font.bold: true
+				}
+			}
+			MouseArea {
+				id: recArea
+				anchors.fill: parent
+				hoverEnabled: true
+				onClicked: Recorder.stop()
+			}
+		}
 		Stat {
 			label: "CPU"
 			value: String(Math.round(HackerStats.cpu * 100)).padStart(2, " ") + "%"
